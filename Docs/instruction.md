@@ -333,39 +333,34 @@ credentials; provide `.env.example`.
 ### Custom error codes and API error format
 
 All API error responses must return a consistent JSON structure with a
-machine-readable custom error `code`, a human-readable `message`, and
-optional `details` (e.g., field-level validation issues):
+machine-readable numeric custom error `code`, a human-readable `message`,
+and optional `details` (e.g., field-level validation issues):
 
 ```json
 {
   "success": false,
   "error": {
-    "code": "INSUFFICIENT_SEATS",
+    "code": 50002,
     "message": "Requested tickets exceed available seats",
     "details": []
   }
 }
 ```
 
-Use explicit, domain-specific custom error codes mapped to standard HTTP
-status codes instead of generic status messages alone:
+Use a pre-defined `ERRORS` catalog backed by `RequestError(message, errorCode, statusCode)`.
+Never construct `new RequestError(...)` inline in controllers or services, and never return
+bare generic status codes without a named `ERRORS` entry.
 
--   `VALIDATION_ERROR` (`400`) -- invalid request body, query params, or
-    schema validation failure
--   `UNAUTHORIZED` / `INVALID_TOKEN` / `TOKEN_EXPIRED` (`401`) --
-    missing, malformed, invalid, or expired authentication token
--   `INVALID_CREDENTIALS` (`401`) -- incorrect email or password on login
--   `FORBIDDEN` (`403`) -- authenticated user lacks required role or
-    resource ownership
--   `NOT_FOUND` (`404`) -- requested resource (event, booking, route)
-    does not exist
--   `EMAIL_ALREADY_EXISTS` / `EVENT_CODE_ALREADY_EXISTS` (`409`) --
-    uniqueness conflict
--   `EVENT_HAS_BOOKINGS` / `EVENT_ALREADY_STARTED` / `INSUFFICIENT_SEATS` /
-    `BOOKING_ALREADY_CANCELLED` (`400` or `409`) -- domain business-rule
-    conflicts
--   `INTERNAL_SERVER_ERROR` (`500`) -- unexpected server failure without
-    exposing stack traces or internal details
+Numeric error-code ranges by domain:
+
+-   `1xxxx` -- Common / general errors (`10001` `DATABASE_ERROR`, `10002` `INVALID_REQUEST_BODY`, `10003` `INVALID_QUERY_PARAMETER`, `10004` `UNHANDLED_ERROR`, `10005` `INTERNAL_SERVER_ERROR`, `10006` `ROUTE_NOT_FOUND`, `10007` `INVALID_PARAMS`, `10008` `VALIDATION_ERROR`, `10009` `RESOURCE_NOT_FOUND`, `10010` `DUPLICATE_RESOURCE`)
+-   `2xxxx` -- Authentication & authorization errors (`20001` `NO_TOKEN_PROVIDED`, `20002` `INVALID_AUTH_TOKEN`, `20003` `TOKEN_EXPIRED`, `20005` `UNAUTHORIZED`, `20006` `FORBIDDEN`, `20007` `ADMIN_ONLY_ROUTE`, `20008` `JWT_SECRET_NOT_CONFIGURED`, `20009` `INSUFFICIENT_PERMISSIONS`, `20010` `INVALID_CREDENTIALS`)
+-   `3xxxx` -- User domain errors (`30001` `USER_NOT_FOUND`, `30002` `EMAIL_ALREADY_EXISTS`)
+-   `4xxxx` -- Event management errors (`40001` `EVENT_NOT_FOUND`, `40002` `EVENT_CODE_ALREADY_EXISTS`, `40003` `EVENT_HAS_BOOKINGS`, `40004` `EVENT_ALREADY_STARTED`, `40005` `EVENT_SOLD_OUT`, `40006` `INVALID_EVENT_DATE`)
+-   `5xxxx` -- Booking & cancellation errors (`50001` `BOOKING_NOT_FOUND`, `50002` `INSUFFICIENT_SEATS`, `50003` `INVALID_TICKET_COUNT`, `50004` `BOOKING_ALREADY_CANCELLED`, `50005` `CANCELLATION_WINDOW_CLOSED`, `50006` `BOOKING_OWNERSHIP_REQUIRED`)
+
+Unhandled exceptions must be converted via `handleUnknownError(error)` to
+`ERRORS.UNHANDLED_ERROR` (`500`, `10004`) without exposing stack traces or internal details.
 
 Do not invent unnecessary features such as payment processing, email
 delivery, seat maps, coupons, waitlists or social login unless the

@@ -2,7 +2,7 @@
 
 A full-stack Event Ticket Booking System built with Node.js, TypeScript, Express, PostgreSQL (Neon), Prisma ORM, React, Vite, and Tailwind CSS.
 
-> **Current Status:** Module 2 (Database Model and Constraints) completed.
+> **Current Status:** Module 3 (Shared backend foundation) completed.
 
 ## Project Structure
 

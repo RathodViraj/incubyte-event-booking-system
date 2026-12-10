@@ -1,8 +1,30 @@
-import 'dotenv/config';
-import app from './app';
+import path from 'path';
+import dotenv from 'dotenv';
+import { createApp } from './app';
+import { validateEnv } from './config/env';
 
-const port = Number(process.env.PORT) || 5000;
+dotenv.config();
+if (!process.env.DATABASE_URL) {
+  dotenv.config({ path: path.resolve(__dirname, '../.env') });
+}
 
-app.listen(port, () => {
-  console.log(`Server running on http://localhost:${port}`);
-});
+function startServer(): void {
+  const env = validateEnv(process.env);
+  const app = createApp({ corsOrigin: env.CORS_ORIGIN });
+
+  const server = app.listen(env.PORT, () => {
+    console.log(`Server running on http://localhost:${env.PORT}`);
+  });
+
+  const shutdown = (signal: string) => {
+    console.log(`Received ${signal}, shutting down gracefully...`);
+    server.close(() => {
+      process.exit(0);
+    });
+  };
+
+  process.on('SIGINT', () => shutdown('SIGINT'));
+  process.on('SIGTERM', () => shutdown('SIGTERM'));
+}
+
+startServer();

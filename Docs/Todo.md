@@ -40,15 +40,15 @@ and the commit is pushed to the remote repository.
 
 ## 3. Shared backend foundation
 
--   [ ] Create application and server entry points separately.
--   [ ] Configure environment validation.
--   [ ] Configure JSON parsing and CORS.
--   [ ] Implement a consistent API error format.
--   [ ] Add centralized error-handling middleware.
--   [ ] Add request validation conventions.
--   [ ] Add a not-found route handler.
--   [ ] Add tests for error handling and health check.
--   [ ] Commit and push the completed backend foundation module.
+-   [x] Create application and server entry points separately.
+-   [x] Configure environment validation.
+-   [x] Configure JSON parsing and CORS.
+-   [x] Implement a consistent API error format.
+-   [x] Add centralized error-handling middleware.
+-   [x] Add request validation conventions.
+-   [x] Add a not-found route handler.
+-   [x] Add tests for error handling and health check.
+-   [x] Commit and push the completed backend foundation module.
 
 ## 4. Authentication module
 

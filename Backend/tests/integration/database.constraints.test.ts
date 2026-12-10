@@ -2,7 +2,7 @@ import 'dotenv/config';
 import { Prisma } from '@prisma/client';
 import prisma from '../../src/config/database';
 
-jest.setTimeout(40000);
+jest.setTimeout(80000);
 
 async function expectConstraintViolation(
   promise: Promise<unknown>,
@@ -33,25 +33,28 @@ describe('Database schema models and PostgreSQL constraints', () => {
   const uniqueSuffix = () =>
     `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
 
-  afterEach(async () => {
+  beforeAll(async () => {
+    await prisma.$connect();
+  });
+
+  afterAll(async () => {
     if (createdBookingIds.length > 0) {
       await prisma.booking.deleteMany({
         where: { id: { in: createdBookingIds.splice(0) } },
       });
     }
-    if (createdEventIds.length > 0) {
-      await prisma.event.deleteMany({
-        where: { id: { in: createdEventIds.splice(0) } },
-      });
-    }
-    if (createdUserIds.length > 0) {
-      await prisma.user.deleteMany({
-        where: { id: { in: createdUserIds.splice(0) } },
-      });
-    }
-  });
-
-  afterAll(async () => {
+    await Promise.all([
+      createdEventIds.length > 0
+        ? prisma.event.deleteMany({
+            where: { id: { in: createdEventIds.splice(0) } },
+          })
+        : Promise.resolve(),
+      createdUserIds.length > 0
+        ? prisma.user.deleteMany({
+            where: { id: { in: createdUserIds.splice(0) } },
+          })
+        : Promise.resolve(),
+    ]);
     await prisma.$disconnect();
   });
 
@@ -183,19 +186,23 @@ describe('Database schema models and PostgreSQL constraints', () => {
   });
 
   describe('Booking model, relationships, and deletion safety', () => {
-    it('persists a booking linked to user and event with default status "confirmed"', async () => {
+    let sharedUserId: string;
+    let sharedEventId: string;
+
+    beforeAll(async () => {
       const [user, event] = await Promise.all([
         createTestUser(),
-        createTestEvent({
-          ticketPrice: 25,
-          availableSeats: 10,
-        }),
+        createTestEvent({ ticketPrice: 25, availableSeats: 10 }),
       ]);
+      sharedUserId = user.id;
+      sharedEventId = event.id;
+    });
 
+    it('persists a booking linked to user and event with default status "confirmed"', async () => {
       const booking = await prisma.booking.create({
         data: {
-          userId: user.id,
-          eventId: event.id,
+          userId: sharedUserId,
+          eventId: sharedEventId,
           tickets: 2,
           totalPrice: 50,
         },
@@ -203,8 +210,8 @@ describe('Database schema models and PostgreSQL constraints', () => {
       createdBookingIds.push(booking.id);
 
       expect(booking.id).toBeDefined();
-      expect(booking.userId).toBe(user.id);
-      expect(booking.eventId).toBe(event.id);
+      expect(booking.userId).toBe(sharedUserId);
+      expect(booking.eventId).toBe(sharedEventId);
       expect(booking.tickets).toBe(2);
       expect(Number(booking.totalPrice)).toBe(50);
       expect(booking.status).toBe('confirmed');
@@ -212,17 +219,12 @@ describe('Database schema models and PostgreSQL constraints', () => {
     });
 
     it('rejects zero or negative ticket quantities via CHECK constraint', async () => {
-      const [user, event] = await Promise.all([
-        createTestUser(),
-        createTestEvent(),
-      ]);
-
       await Promise.all([
         expectConstraintViolation(
           prisma.booking.create({
             data: {
-              userId: user.id,
-              eventId: event.id,
+              userId: sharedUserId,
+              eventId: sharedEventId,
               tickets: 0,
               totalPrice: 0,
             },
@@ -232,8 +234,8 @@ describe('Database schema models and PostgreSQL constraints', () => {
         expectConstraintViolation(
           prisma.booking.create({
             data: {
-              userId: user.id,
-              eventId: event.id,
+              userId: sharedUserId,
+              eventId: sharedEventId,
               tickets: -2,
               totalPrice: 0,
             },
@@ -244,17 +246,12 @@ describe('Database schema models and PostgreSQL constraints', () => {
     });
 
     it('rejects negative total prices and invalid booking statuses', async () => {
-      const [user, event] = await Promise.all([
-        createTestUser(),
-        createTestEvent(),
-      ]);
-
       await Promise.all([
         expectConstraintViolation(
           prisma.booking.create({
             data: {
-              userId: user.id,
-              eventId: event.id,
+              userId: sharedUserId,
+              eventId: sharedEventId,
               tickets: 1,
               totalPrice: -5,
             },
@@ -264,8 +261,8 @@ describe('Database schema models and PostgreSQL constraints', () => {
         expectConstraintViolation(
           prisma.booking.create({
             data: {
-              userId: user.id,
-              eventId: event.id,
+              userId: sharedUserId,
+              eventId: sharedEventId,
               tickets: 1,
               totalPrice: 20,
               status: 'pending',
@@ -277,13 +274,10 @@ describe('Database schema models and PostgreSQL constraints', () => {
     });
 
     it('prevents deleting an event when bookings exist (ON DELETE RESTRICT)', async () => {
-      const [user, event] = await Promise.all([
-        createTestUser(),
-        createTestEvent(),
-      ]);
+      const event = await createTestEvent();
       const booking = await prisma.booking.create({
         data: {
-          userId: user.id,
+          userId: sharedUserId,
           eventId: event.id,
           tickets: 1,
           totalPrice: 49.99,

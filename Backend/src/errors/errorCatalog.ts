@@ -1,0 +1,131 @@
+import { RequestError, isRequestError } from './requestError';
+
+/**
+ * Central catalog of custom application errors grouped by domain:
+ * 1xxxx - Common / General errors
+ * 2xxxx - Authentication & Authorization errors
+ * 3xxxx - User domain errors
+ * 4xxxx - Event management errors
+ * 5xxxx - Booking & Cancellation errors
+ */
+export const ERRORS = {
+  // Common (1xxxx)
+  DATABASE_ERROR: new RequestError('Database operation failed', 10001, 500),
+  INVALID_REQUEST_BODY: new RequestError('Invalid request body', 10002, 400),
+  INVALID_QUERY_PARAMETER: new RequestError(
+    'Invalid query parameters',
+    10003,
+    400
+  ),
+  UNHANDLED_ERROR: new RequestError('An unexpected error occurred', 10004, 500),
+  INTERNAL_SERVER_ERROR: new RequestError('Internal server error', 10005, 500),
+  ROUTE_NOT_FOUND: new RequestError('Route not found', 10006, 404),
+  INVALID_PARAMS: new RequestError('Invalid parameters', 10007, 400),
+  VALIDATION_ERROR: new RequestError('Validation failed', 10008, 422),
+  RESOURCE_NOT_FOUND: new RequestError('Resource not found', 10009, 404),
+  DUPLICATE_RESOURCE: new RequestError('Resource already exists', 10010, 409),
+
+  // Authentication & Authorization (2xxxx)
+  NO_TOKEN_PROVIDED: new RequestError(
+    'No authentication token provided',
+    20001,
+    401
+  ),
+  INVALID_AUTH_TOKEN: new RequestError(
+    'Invalid authentication token',
+    20002,
+    401
+  ),
+  TOKEN_EXPIRED: new RequestError(
+    'Authentication token has expired',
+    20003,
+    401
+  ),
+  UNAUTHORIZED: new RequestError('Unauthorized access', 20005, 401),
+  FORBIDDEN: new RequestError('Access forbidden', 20006, 403),
+  ADMIN_ONLY_ROUTE: new RequestError('Admin access required', 20007, 403),
+  JWT_SECRET_NOT_CONFIGURED: new RequestError(
+    'JWT configuration error',
+    20008,
+    500
+  ),
+  INSUFFICIENT_PERMISSIONS: new RequestError(
+    'Insufficient permissions',
+    20009,
+    403
+  ),
+  INVALID_CREDENTIALS: new RequestError(
+    'Invalid email or password',
+    20010,
+    401
+  ),
+
+  // User (3xxxx)
+  USER_NOT_FOUND: new RequestError('User not found', 30001, 404),
+  EMAIL_ALREADY_EXISTS: new RequestError(
+    'An account with this email already exists',
+    30002,
+    409
+  ),
+
+  // Event (4xxxx)
+  EVENT_NOT_FOUND: new RequestError('Event not found', 40001, 404),
+  EVENT_CODE_ALREADY_EXISTS: new RequestError(
+    'An event with this event code already exists',
+    40002,
+    409
+  ),
+  EVENT_HAS_BOOKINGS: new RequestError(
+    'Cannot delete event with existing bookings',
+    40003,
+    409
+  ),
+  EVENT_ALREADY_STARTED: new RequestError(
+    'Event has already started or passed',
+    40004,
+    400
+  ),
+  EVENT_SOLD_OUT: new RequestError('Event is sold out', 40005, 409),
+  INVALID_EVENT_DATE: new RequestError(
+    'Invalid event date or time',
+    40006,
+    400
+  ),
+
+  // Booking (5xxxx)
+  BOOKING_NOT_FOUND: new RequestError('Booking not found', 50001, 404),
+  INSUFFICIENT_SEATS: new RequestError(
+    'Requested tickets exceed available seats',
+    50002,
+    409
+  ),
+  INVALID_TICKET_COUNT: new RequestError(
+    'Ticket count must be a positive whole number',
+    50003,
+    400
+  ),
+  BOOKING_ALREADY_CANCELLED: new RequestError(
+    'Booking has already been cancelled',
+    50004,
+    409
+  ),
+  CANCELLATION_WINDOW_CLOSED: new RequestError(
+    'Booking cannot be cancelled after the event has started',
+    50005,
+    400
+  ),
+  BOOKING_OWNERSHIP_REQUIRED: new RequestError(
+    'Only the booking owner can perform this action',
+    50006,
+    403
+  ),
+} as const;
+
+export function handleUnknownError(error: unknown): RequestError {
+  if (isRequestError(error)) {
+    return error;
+  }
+
+  console.error('Unknown error:', error);
+  return ERRORS.UNHANDLED_ERROR;
+}
