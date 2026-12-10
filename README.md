@@ -2,7 +2,7 @@
 
 A full-stack Event Ticket Booking System built with Node.js, TypeScript, Express, PostgreSQL (Neon), Prisma ORM, React, Vite, and Tailwind CSS.
 
-> **Current Status:** Module 1 (Repository and Project Foundation) completed.
+> **Current Status:** Module 2 (Database Model and Constraints) completed.
 
 ## Project Structure
 
@@ -56,6 +56,18 @@ Available backend scripts:
 - `npm test` — Run Jest & Supertest test suite
 - `npm run lint` — Run ESLint
 - `npm run format:check` — Verify Prettier formatting
+
+## Database Design & Constraints
+
+The PostgreSQL schema ([`Backend/prisma/schema.sql`](Backend/prisma/schema.sql) and [`Backend/prisma/schema.prisma`](Backend/prisma/schema.prisma)) defines three core models:
+
+- **User (`users`)**: UUID primary key, non-empty `name` and `email`, case-insensitive unique email index (`users_email_unique` on `LOWER(email)`), `password_hash`, and `role` (`'user'` or `'admin'`).
+- **Event (`events`)**: UUID primary key, unique `event_code`, non-empty `name`, `venue`, and `category`, `event_start` timestamp, `ticket_price >= 0`, and `available_seats >= 0`.
+- **Booking (`bookings`)**: UUID primary key, `user_id` and `event_id` foreign keys, `tickets > 0`, `total_price >= 0`, `booked_at` timestamp, and `status` (`'confirmed'` or `'cancelled'`).
+
+### Safe Event-Deletion Policy
+
+Both `bookings.user_id` and `bookings.event_id` use **`ON DELETE RESTRICT`** (`bookings_user_fk` and `bookings_event_fk`). An event that has any existing bookings (confirmed or cancelled) **cannot be deleted**, preventing orphaned booking records or loss of historical booking/pricing data. Events with no bookings can be deleted safely. In the API layer, attempting to delete an event with existing bookings will return `409 Conflict` with custom error code `EVENT_HAS_BOOKINGS`.
 - `npm run prisma:generate` — Generate Prisma Client
 - `npm run prisma:migrate` — Run Prisma database migrations
 
@@ -76,3 +88,15 @@ Available frontend scripts:
 - `npm test` — Run Vitest + React Testing Library tests
 - `npm run lint` — Run ESLint
 - `npm run format:check` — Verify Prettier formatting
+
+## Database Design & Constraints
+
+The PostgreSQL schema ([`Backend/prisma/schema.sql`](Backend/prisma/schema.sql) and [`Backend/prisma/schema.prisma`](Backend/prisma/schema.prisma)) defines three core models:
+
+- **User (`users`)**: UUID primary key, non-empty `name` and `email`, case-insensitive unique email index (`users_email_unique` on `LOWER(email)`), `password_hash`, and `role` (`'user'` or `'admin'`).
+- **Event (`events`)**: UUID primary key, unique `event_code`, non-empty `name`, `venue`, and `category`, `event_start` timestamp, `ticket_price >= 0`, and `available_seats >= 0`.
+- **Booking (`bookings`)**: UUID primary key, `user_id` and `event_id` foreign keys, `tickets > 0`, `total_price >= 0`, `booked_at` timestamp, and `status` (`'confirmed'` or `'cancelled'`).
+
+### Safe Event-Deletion Policy
+
+Both `bookings.user_id` and `bookings.event_id` use **`ON DELETE RESTRICT`** (`bookings_user_fk` and `bookings_event_fk`). An event that has any existing bookings (confirmed or cancelled) **cannot be deleted**, preventing orphaned booking records or loss of historical booking/pricing data. Events with no bookings can be deleted safely. In the API layer, attempting to delete an event with existing bookings will return `409 Conflict` with custom error code `EVENT_HAS_BOOKINGS`.

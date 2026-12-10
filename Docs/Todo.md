@@ -24,19 +24,19 @@ and the commit is pushed to the remote repository.
 
 ## 2. Database model and constraints
 
--   [ ] Define User model with unique email, password hash and role.
--   [ ] Define Event model with unique event code, name, venue,
+-   [x] Define User model with unique email, password hash and role.
+-   [x] Define Event model with unique event code, name, venue,
     category, date/time, ticket price and available seats.
--   [ ] Define Booking model with user, event, ticket quantity, total
+-   [x] Define Booking model with user, event, ticket quantity, total
     price, booking timestamp and status.
--   [ ] Define relationships and foreign keys.
--   [ ] Add database constraints for unique email and event code.
--   [ ] Ensure numeric fields cannot contain invalid negative values
+-   [x] Define relationships and foreign keys.
+-   [x] Add database constraints for unique email and event code.
+-   [x] Ensure numeric fields cannot contain invalid negative values
     where supported by the schema.
--   [ ] Decide and document safe event-deletion behaviour when bookings
+-   [x] Decide and document safe event-deletion behaviour when bookings
     exist.
--   [ ] Add migrations and verify them against PostgreSQL.
--   [ ] Commit and push the completed database module.
+-   [x] Add migrations and verify them against PostgreSQL.
+-   [x] Commit and push the completed database module.
 
 ## 3. Shared backend foundation
 
