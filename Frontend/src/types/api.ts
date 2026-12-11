@@ -88,3 +88,27 @@ export interface LoginResponseData {
   user: User;
   token: string;
 }
+
+export interface EventSearchFilters {
+  name: string;
+  venue: string;
+  category: string;
+  startDate: string;
+  endDate: string;
+  minPrice: string;
+  maxPrice: string;
+}
+
+export interface PaginationMeta {
+  page: number;
+  limit: number;
+  totalItems: number;
+  totalPages: number;
+  hasNextPage: boolean;
+  hasPrevPage: boolean;
+}
+
+export interface EventsListResponseData {
+  events: EventItem[];
+  pagination: PaginationMeta;
+}

@@ -51,11 +51,11 @@ export function LoginPage() {
 
   return (
     <AuthShell
-      badge="Gate Check-In"
-      title="Sign in to your pass"
-      subtitle="Enter your registered credentials to book seats, inspect your passes, or access organizer tools."
-      footerPrompt="Need an event pass?"
-      footerLinkLabel="Claim one now"
+      badge="Sign In"
+      title="Sign in to your account"
+      subtitle="Enter your registered credentials to book seats, inspect your bookings, or access organizer tools."
+      footerPrompt="Don't have an account?"
+      footerLinkLabel="Create an account"
       footerLinkTo="/register"
       showcase={
         <GatePassDeck

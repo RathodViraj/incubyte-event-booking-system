@@ -71,7 +71,7 @@ describe('RegisterPage', () => {
     renderRegister();
 
     await user.type(screen.getByLabelText(/^password$/i), 'short');
-    await user.click(screen.getByRole('button', { name: /issue my pass/i }));
+    await user.click(screen.getByRole('button', { name: /create account/i }));
 
     expect(await screen.findByText(/name is required/i)).toBeInTheDocument();
     expect(
@@ -106,7 +106,7 @@ describe('RegisterPage', () => {
       'maya@example.com'
     );
     await user.type(screen.getByLabelText(/^password$/i), 'architect88');
-    await user.click(screen.getByRole('button', { name: /issue my pass/i }));
+    await user.click(screen.getByRole('button', { name: /create account/i }));
 
     await waitFor(() => {
       expect(screen.getByText('Events Dashboard')).toBeInTheDocument();
@@ -132,7 +132,7 @@ describe('RegisterPage', () => {
       'maya@example.com'
     );
     await user.type(screen.getByLabelText(/^password$/i), 'architect88');
-    await user.click(screen.getByRole('button', { name: /issue my pass/i }));
+    await user.click(screen.getByRole('button', { name: /create account/i }));
 
     expect(
       await screen.findByText(/an account with this email already exists/i)

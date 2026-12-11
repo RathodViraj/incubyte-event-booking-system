@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest';
 import App from './App';
 
 describe('App', () => {
-  it('renders the upcoming events landing view by default', () => {
+  it('renders the events landing gate when unauthenticated', () => {
     render(
       <MemoryRouter initialEntries={['/']}>
         <App />
@@ -13,7 +13,7 @@ describe('App', () => {
 
     expect(
       screen.getByRole('heading', {
-        name: /upcoming events & live seat inventory/i,
+        name: /sign in to unlock the live event ledger/i,
       })
     ).toBeInTheDocument();
   });

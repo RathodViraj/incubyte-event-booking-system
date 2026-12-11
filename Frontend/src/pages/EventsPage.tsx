@@ -1,50 +1,543 @@
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
+import { ApiClientError } from '../api/client';
+import { DEFAULT_EVENTS_LIMIT, eventsApi } from '../api/eventsApi';
+import { Button } from '../components/Button';
 import { useAuth } from '../features/auth/AuthContext';
+import { EventFilterBar } from '../features/events/components/EventFilterBar';
+import { EventTicketCard } from '../features/events/components/EventTicketCard';
+import {
+  EMPTY_EVENT_FILTERS,
+  hasActiveEventFilters,
+  validateEventFilters,
+  type EventFilterErrors,
+} from '../features/events/filterValidation';
+import type {
+  EventItem,
+  EventSearchFilters,
+  PaginationMeta,
+} from '../types/api';
+
+function mergeUniqueEvents(
+  existing: EventItem[],
+  incoming: EventItem[]
+): EventItem[] {
+  if (incoming.length === 0) {
+    return existing;
+  }
+
+  const seenIds = new Set(existing.map((item) => item.id));
+  const next = [...existing];
+  for (const item of incoming) {
+    if (!seenIds.has(item.id)) {
+      seenIds.add(item.id);
+      next.push(item);
+    }
+  }
+  return next;
+}
 
 export function EventsPage() {
-  const { isAuthenticated, user } = useAuth();
+  const { isAuthenticated } = useAuth();
 
-  return (
-    <section className="mx-auto max-w-6xl px-4 py-10 sm:px-6 sm:py-14">
-      <div className="rounded-3xl border border-[var(--border-hairline)] bg-[var(--surface-elevated)] p-8 sm:p-10 shadow-[var(--shadow-ticket)]">
-        <div className="flex flex-wrap items-center justify-between gap-4">
+  const [events, setEvents] = useState<EventItem[]>([]);
+  const [pagination, setPagination] = useState<PaginationMeta | null>(null);
+  const [filters, setFilters] =
+    useState<EventSearchFilters>(EMPTY_EVENT_FILTERS);
+  const [appliedFilters, setAppliedFilters] =
+    useState<EventSearchFilters>(EMPTY_EVENT_FILTERS);
+  const [filterErrors, setFilterErrors] = useState<EventFilterErrors>({});
+  const [isLoading, setIsLoading] = useState(false);
+  const [isLoadingMore, setIsLoadingMore] = useState(false);
+  const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const [loadMoreError, setLoadMoreError] = useState<string | null>(null);
+  const [selectedEventNotice, setSelectedEventNotice] = useState<string | null>(
+    null
+  );
+
+  const abortControllerRef = useRef<AbortController | null>(null);
+  const sentinelRef = useRef<HTMLDivElement | null>(null);
+  const isFetchingRef = useRef(false);
+  const hasNextPageRef = useRef(false);
+  const currentPageRef = useRef(1);
+  const generationRef = useRef(0);
+  const appliedFiltersRef = useRef<EventSearchFilters>(EMPTY_EVENT_FILTERS);
+
+  const fetchPage = useCallback(
+    async (
+      targetFilters: EventSearchFilters,
+      page: number,
+      mode: 'replace' | 'append'
+    ) => {
+      if (!isAuthenticated) {
+        return;
+      }
+
+      if (mode === 'append') {
+        if (isFetchingRef.current || !hasNextPageRef.current) {
+          return;
+        }
+      } else {
+        abortControllerRef.current?.abort();
+        generationRef.current += 1;
+        hasNextPageRef.current = false;
+        currentPageRef.current = 1;
+        appliedFiltersRef.current = targetFilters;
+      }
+
+      const requestGeneration = generationRef.current;
+      const controller = new AbortController();
+      abortControllerRef.current = controller;
+      isFetchingRef.current = true;
+
+      if (mode === 'replace') {
+        setIsLoading(true);
+        setIsLoadingMore(false);
+        setErrorMessage(null);
+        setLoadMoreError(null);
+      } else {
+        setIsLoadingMore(true);
+        setLoadMoreError(null);
+      }
+
+      try {
+        const result = hasActiveEventFilters(targetFilters)
+          ? await eventsApi.search(targetFilters, {
+              page,
+              limit: DEFAULT_EVENTS_LIMIT,
+              signal: controller.signal,
+            })
+          : await eventsApi.listUpcoming({
+              page,
+              limit: DEFAULT_EVENTS_LIMIT,
+              signal: controller.signal,
+            });
+
+        if (requestGeneration !== generationRef.current) {
+          return;
+        }
+
+        // Prevent continuous requests if server returned empty page or hasNextPage is false
+        const hasMore =
+          result.pagination.hasNextPage && result.events.length > 0;
+
+        hasNextPageRef.current = hasMore;
+        currentPageRef.current = result.pagination.page;
+        setPagination({
+          ...result.pagination,
+          hasNextPage: hasMore,
+        });
+        setAppliedFilters(targetFilters);
+        appliedFiltersRef.current = targetFilters;
+
+        if (mode === 'replace') {
+          setEvents(result.events);
+        } else {
+          setEvents((prev) => mergeUniqueEvents(prev, result.events));
+        }
+      } catch (error) {
+        if (error instanceof DOMException && error.name === 'AbortError') {
+          return;
+        }
+        if (requestGeneration !== generationRef.current) {
+          return;
+        }
+
+        const message =
+          error instanceof ApiClientError
+            ? error.message
+            : 'Unable to load upcoming events right now. Please try again.';
+
+        if (mode === 'replace') {
+          setErrorMessage(message);
+        } else {
+          setLoadMoreError(message);
+        }
+      } finally {
+        if (requestGeneration === generationRef.current) {
+          isFetchingRef.current = false;
+          if (mode === 'replace') {
+            setIsLoading(false);
+          } else {
+            setIsLoadingMore(false);
+          }
+        }
+      }
+    },
+    [isAuthenticated]
+  );
+
+  useEffect(() => {
+    if (!isAuthenticated) {
+      abortControllerRef.current?.abort();
+      generationRef.current += 1;
+      isFetchingRef.current = false;
+      hasNextPageRef.current = false;
+      currentPageRef.current = 1;
+      setEvents([]);
+      setPagination(null);
+      setErrorMessage(null);
+      setLoadMoreError(null);
+      setIsLoading(false);
+      setIsLoadingMore(false);
+      return;
+    }
+
+    void fetchPage(EMPTY_EVENT_FILTERS, 1, 'replace');
+    return () => {
+      abortControllerRef.current?.abort();
+    };
+  }, [isAuthenticated, fetchPage]);
+
+  const loadNextPage = useCallback(() => {
+    if (
+      !isAuthenticated ||
+      isFetchingRef.current ||
+      !hasNextPageRef.current ||
+      loadMoreError !== null
+    ) {
+      return;
+    }
+
+    void fetchPage(
+      appliedFiltersRef.current,
+      currentPageRef.current + 1,
+      'append'
+    );
+  }, [isAuthenticated, fetchPage, loadMoreError]);
+
+  useEffect(() => {
+    if (
+      !isAuthenticated ||
+      !pagination?.hasNextPage ||
+      loadMoreError !== null
+    ) {
+      return;
+    }
+
+    const sentinel = sentinelRef.current;
+    if (!sentinel) {
+      return;
+    }
+
+    let observer: IntersectionObserver | null = null;
+    if (typeof IntersectionObserver !== 'undefined') {
+      observer = new IntersectionObserver(
+        (entries) => {
+          if (entries.some((entry) => entry.isIntersecting)) {
+            loadNextPage();
+          }
+        },
+        { rootMargin: '200px 0px' }
+      );
+      observer.observe(sentinel);
+    }
+
+    const handleScroll = () => {
+      if (typeof window === 'undefined' || !sentinelRef.current) {
+        return;
+      }
+      const rect = sentinelRef.current.getBoundingClientRect();
+      if (rect.top <= window.innerHeight + 250) {
+        loadNextPage();
+      }
+    };
+
+    window.addEventListener('scroll', handleScroll, { passive: true });
+
+    return () => {
+      observer?.disconnect();
+      window.removeEventListener('scroll', handleScroll);
+    };
+  }, [isAuthenticated, pagination?.hasNextPage, loadMoreError, loadNextPage]);
+
+  const categories = useMemo(() => {
+    const unique = new Set<string>();
+    for (const item of events) {
+      if (item.category.trim()) {
+        unique.add(item.category.trim());
+      }
+    }
+    return Array.from(unique).slice(0, 8);
+  }, [events]);
+
+  const totalOpenSeats = useMemo(
+    () =>
+      events.reduce((sum, item) => sum + Math.max(0, item.availableSeats), 0),
+    [events]
+  );
+
+  const handleFilterSubmit = () => {
+    const validation = validateEventFilters(filters);
+    setFilterErrors(validation);
+    if (Object.keys(validation).length > 0) {
+      return;
+    }
+    void fetchPage(filters, 1, 'replace');
+  };
+
+  const handleClearFilters = () => {
+    setFilters(EMPTY_EVENT_FILTERS);
+    setFilterErrors({});
+    void fetchPage(EMPTY_EVENT_FILTERS, 1, 'replace');
+  };
+
+  const handleQuickCategory = (category: string) => {
+    const isSame =
+      filters.category.trim().toLowerCase() === category.toLowerCase();
+    const nextFilters: EventSearchFilters = {
+      ...filters,
+      category: isSame ? '' : category,
+    };
+    setFilters(nextFilters);
+    setFilterErrors({});
+    void fetchPage(nextFilters, 1, 'replace');
+  };
+
+  if (!isAuthenticated) {
+    return (
+      <section className="mx-auto max-w-5xl px-4 py-12 sm:px-6 sm:py-16">
+        <div className="rounded-3xl border border-[var(--border-hairline)] bg-[var(--surface-elevated)] p-8 sm:p-12 shadow-[var(--shadow-ticket)]">
           <span className="inline-flex items-center gap-2 rounded-full border border-[var(--border-hairline)] bg-[var(--surface-subtle)] px-3 py-1 font-mono text-[11px] font-semibold uppercase tracking-[0.18em] text-[var(--accent)]">
             <span className="h-1.5 w-1.5 rounded-full bg-[var(--accent)]" />
-            Upcoming Events Ledger
+            Pass Required
           </span>
-          <span className="font-mono text-xs text-[var(--ink-muted)]">
-            {isAuthenticated && user
-              ? `Signed in as ${user.name} (${user.role})`
-              : 'Public Catalog'}
-          </span>
-        </div>
 
-        <h1 className="mt-5 font-display text-3xl sm:text-4xl font-extrabold tracking-tight text-[var(--ink-primary)]">
-          Upcoming Events &amp; Live Seat Inventory
-        </h1>
-        <p className="mt-3 max-w-2xl text-sm sm:text-base leading-relaxed text-[var(--ink-muted)]">
-          Authentication foundation and cookie-backed JWT session persistence
-          are active. Next up in Phase 9: live upcoming events, multi-criteria
-          search, and instant seat booking.
-        </p>
+          <h1 className="mt-5 font-display text-3xl sm:text-5xl font-extrabold tracking-tight text-[var(--ink-primary)]">
+            Sign in to unlock the live event ledger
+          </h1>
+          <p className="mt-3 max-w-2xl text-sm sm:text-base leading-relaxed text-[var(--ink-muted)]">
+            Upcoming event schedules, real-time seat inventory, and multi-filter
+            search are protected behind your cookie-stored pass token. Sign in
+            or mint a pass to browse available events.
+          </p>
 
-        {!isAuthenticated && (
-          <div className="mt-7 flex flex-wrap gap-3">
-            <Link
-              to="/register"
-              className="btn-ticket inline-flex items-center gap-2 rounded-xl bg-[var(--accent)] px-5 py-2.5 text-sm font-semibold text-white hover:bg-[var(--accent-hover)]"
-            >
-              Create Your Pass -&gt;
-            </Link>
+          <div className="mt-8 flex flex-wrap gap-3">
             <Link
               to="/login"
-              className="btn-ticket inline-flex items-center gap-2 rounded-xl border border-[var(--border-strong)] bg-[var(--surface-canvas)] px-5 py-2.5 text-sm font-semibold text-[var(--ink-primary)]"
+              className="btn-ticket inline-flex items-center gap-2 rounded-xl bg-[var(--accent)] px-6 py-3 text-sm font-semibold text-white hover:bg-[var(--accent-hover)]"
             >
               Sign In
             </Link>
+            <Link
+              to="/register"
+              className="btn-ticket inline-flex items-center gap-2 rounded-xl border border-[var(--border-strong)] bg-[var(--surface-canvas)] px-6 py-3 text-sm font-semibold text-[var(--ink-primary)]"
+            >
+              Create Account
+            </Link>
           </div>
-        )}
+        </div>
+      </section>
+    );
+  }
+
+  const filtersApplied = hasActiveEventFilters(appliedFilters);
+  const totalShows = pagination?.totalItems ?? events.length;
+
+  return (
+    <section className="mx-auto max-w-6xl px-4 py-8 sm:px-6 sm:py-12 space-y-6">
+      {/* Masthead & Telemetry */}
+      <div className="flex flex-col gap-5 md:flex-row md:items-end md:justify-between">
+        <div>
+          <span className="inline-flex items-center gap-2 rounded-full border border-[var(--border-hairline)] bg-[var(--surface-elevated)] px-3 py-1 font-mono text-[10px] font-semibold uppercase tracking-[0.2em] text-[var(--accent)]">
+            <span className="h-1.5 w-1.5 rounded-full bg-[var(--accent)]" />
+            Upcoming Events Ledger
+          </span>
+          <h1 className="mt-3 font-display text-3xl sm:text-4xl font-extrabold tracking-tight text-[var(--ink-primary)]">
+            Live Events &amp; Seat Releases
+          </h1>
+          <p className="mt-1.5 text-sm text-[var(--ink-muted)]">
+            Filter upcoming events by title, venue, category, date window, or
+            ticket price range.
+          </p>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-3">
+          <div className="rounded-xl border border-[var(--border-hairline)] bg-[var(--surface-elevated)] px-4 py-2.5">
+            <p className="font-mono text-[10px] uppercase tracking-[0.16em] text-[var(--ink-subtle)]">
+              Upcoming Shows
+            </p>
+            <p className="font-mono text-lg font-bold text-[var(--ink-primary)]">
+              {totalShows}
+            </p>
+          </div>
+          <div className="rounded-xl border border-[var(--border-hairline)] bg-[var(--surface-elevated)] px-4 py-2.5">
+            <p className="font-mono text-[10px] uppercase tracking-[0.16em] text-[var(--ink-subtle)]">
+              Loaded Seats
+            </p>
+            <p className="font-mono text-lg font-bold text-[var(--accent)]">
+              {totalOpenSeats}
+            </p>
+          </div>
+        </div>
       </div>
+
+      {/* Filter Bar */}
+      <EventFilterBar
+        filters={filters}
+        errors={filterErrors}
+        categories={categories}
+        isLoading={isLoading}
+        onChange={(next) => {
+          setFilters(next);
+          if (filterErrors.dateRange || filterErrors.priceRange) {
+            setFilterErrors({});
+          }
+        }}
+        onSubmit={handleFilterSubmit}
+        onClear={handleClearFilters}
+        onQuickCategory={handleQuickCategory}
+      />
+
+      {selectedEventNotice && (
+        <div
+          role="status"
+          className="flex items-center justify-between gap-4 rounded-xl border border-[var(--border-strong)] bg-[var(--surface-elevated)] px-4 py-3 text-sm text-[var(--ink-primary)]"
+        >
+          <span>{selectedEventNotice}</span>
+          <button
+            type="button"
+            onClick={() => setSelectedEventNotice(null)}
+            className="font-mono text-xs uppercase tracking-wider text-[var(--accent)] cursor-pointer"
+          >
+            Dismiss
+          </button>
+        </div>
+      )}
+
+      {/* Content States */}
+      {isLoading ? (
+        <div
+          aria-label="Loading upcoming events"
+          className="grid gap-5 lg:grid-cols-2"
+        >
+          {[0, 1, 2, 3].map((slot) => (
+            <div
+              key={slot}
+              className="h-48 animate-pulse rounded-2xl border border-[var(--border-hairline)] bg-[var(--surface-elevated)]"
+            />
+          ))}
+        </div>
+      ) : errorMessage ? (
+        <div
+          role="alert"
+          className="rounded-2xl border border-rose-500/35 bg-rose-500/10 p-6 sm:p-8"
+        >
+          <p className="font-mono text-xs uppercase tracking-[0.18em] text-rose-700 dark:text-rose-300">
+            Ledger Error
+          </p>
+          <p className="mt-2 text-base font-semibold text-[var(--ink-primary)]">
+            {errorMessage}
+          </p>
+          <div className="mt-5">
+            <Button
+              type="button"
+              onClick={() => void fetchPage(appliedFilters, 1, 'replace')}
+            >
+              Retry Ledger
+            </Button>
+          </div>
+        </div>
+      ) : events.length === 0 ? (
+        <div className="rounded-2xl border border-dashed border-[var(--border-strong)] bg-[var(--surface-elevated)] p-10 text-center">
+          <p className="font-mono text-xs uppercase tracking-[0.2em] text-[var(--ink-subtle)]">
+            Empty Ledger
+          </p>
+          <h2 className="mt-2 font-display text-xl font-bold text-[var(--ink-primary)]">
+            {filtersApplied
+              ? 'No upcoming events match these filters'
+              : 'No upcoming events are currently scheduled'}
+          </h2>
+          <p className="mt-1.5 text-sm text-[var(--ink-muted)]">
+            {filtersApplied
+              ? 'Try widening your date window, price ceiling, or keyword search.'
+              : 'Check back soon or ask an administrator to publish a new event.'}
+          </p>
+          {filtersApplied && (
+            <div className="mt-6">
+              <Button type="button" onClick={handleClearFilters}>
+                Clear All Filters
+              </Button>
+            </div>
+          )}
+        </div>
+      ) : (
+        <>
+          <div className="grid gap-5 lg:grid-cols-2">
+            {events.map((eventItem) => (
+              <EventTicketCard
+                key={eventItem.id}
+                event={eventItem}
+                onSelectBook={(item) =>
+                  setSelectedEventNotice(
+                    `Selected ${item.eventCode} (${item.name}) — ticket quantity & checkout drawer arrives in Phase 10.`
+                  )
+                }
+              />
+            ))}
+          </div>
+
+          {/* Automatic Infinite Scroll Sentinel & End-of-List State */}
+          {pagination?.hasNextPage && !loadMoreError && (
+            <div
+              ref={sentinelRef}
+              data-testid="events-scroll-sentinel"
+              aria-live="polite"
+              className="flex items-center justify-center py-6"
+            >
+              {isLoadingMore ? (
+                <div className="inline-flex items-center gap-2.5 rounded-full border border-[var(--border-hairline)] bg-[var(--surface-elevated)] px-4 py-2 font-mono text-xs uppercase tracking-wider text-[var(--ink-muted)]">
+                  <span
+                    className="inline-flex h-3.5 items-end gap-0.5 text-[var(--accent)]"
+                    aria-hidden="true"
+                  >
+                    <span className="h-3 w-1 rounded-full bg-current animate-bar-1" />
+                    <span className="h-3 w-1 rounded-full bg-current animate-bar-2" />
+                    <span className="h-3 w-1 rounded-full bg-current animate-bar-3" />
+                  </span>
+                  Loading next passes...
+                </div>
+              ) : (
+                <span className="font-mono text-[11px] uppercase tracking-[0.18em] text-[var(--ink-subtle)]">
+                  Showing {events.length} of {totalShows} upcoming events
+                </span>
+              )}
+            </div>
+          )}
+
+          {loadMoreError && (
+            <div
+              role="alert"
+              className="flex flex-wrap items-center justify-between gap-4 rounded-xl border border-rose-500/35 bg-rose-500/10 px-4 py-3 text-sm"
+            >
+              <span className="text-rose-700 dark:text-rose-300">
+                Could not load next events: {loadMoreError}
+              </span>
+              <Button
+                type="button"
+                variant="secondary"
+                className="px-3.5 py-1.5 text-xs"
+                onClick={() => {
+                  setLoadMoreError(null);
+                  void fetchPage(
+                    appliedFiltersRef.current,
+                    currentPageRef.current + 1,
+                    'append'
+                  );
+                }}
+              >
+                Retry Page
+              </Button>
+            </div>
+          )}
+
+          {!pagination?.hasNextPage && !isLoadingMore && (
+            <div className="border-t border-dashed border-[var(--border-hairline)] pt-5 text-center font-mono text-[11px] uppercase tracking-[0.18em] text-[var(--ink-subtle)]">
+              All {totalShows} upcoming events loaded · End of ledger
+            </div>
+          )}
+        </>
+      )}
     </section>
   );
 }

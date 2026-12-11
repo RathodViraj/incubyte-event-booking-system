@@ -161,16 +161,16 @@ and the commit is pushed to the remote repository.
 
 ## 9. Frontend events and search
 
--   [ ] Build upcoming-events dashboard.
--   [ ] Display event name, venue, category, date/time, price and
+-   [x] Build upcoming-events dashboard.
+-   [x] Display event name, venue, category, date/time, price and
     availability.
--   [ ] Implement event search by name and venue.
--   [ ] Implement category, date-range and price-range filters.
--   [ ] Handle loading, empty, success and error states.
--   [ ] Disable booking for sold-out or already-started events.
--   [ ] Ensure layout is responsive.
--   [ ] Test key event-list and search interactions.
--   [ ] Commit and push the events frontend module.
+-   [x] Implement event search by name and venue.
+-   [x] Implement category, date-range and price-range filters.
+-   [x] Handle loading, empty, success and error states.
+-   [x] Disable booking for sold-out or already-started events.
+-   [x] Ensure layout is responsive.
+-   [x] Test key event-list and search interactions.
+-   [x] Commit and push the events frontend module.
 
 ## 10. Frontend bookings and admin
 

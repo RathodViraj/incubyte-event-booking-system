@@ -56,11 +56,11 @@ export function RegisterPage() {
 
   return (
     <AuthShell
-      badge="New Member Pass"
-      title="Create your pass"
-      subtitle="Register once to unlock instant seat reservations, booking history, and ticket cancellation."
-      footerPrompt="Already hold a pass?"
-      footerLinkLabel="Sign in here"
+      badge="New Account"
+      title="Create your account"
+      subtitle="Sign up once to unlock instant seat reservations, booking history, and ticket cancellation."
+      footerPrompt="Already have an account?"
+      footerLinkLabel="Sign in"
       footerLinkTo="/login"
       showcase={
         <LiveTicketPass
@@ -224,11 +224,11 @@ export function RegisterPage() {
         <Button
           type="submit"
           isLoading={isSubmitting}
-          loadingLabel="Issuing Pass..."
+          loadingLabel="Creating Account..."
           showArrow
           className="w-full mt-2"
         >
-          Issue My Pass
+          Create Account
         </Button>
       </form>
     </AuthShell>

@@ -50,7 +50,7 @@ describe('Navbar role-aware navigation', () => {
 
     expect(screen.getByRole('link', { name: /^events$/i })).toBeInTheDocument();
     expect(screen.getByRole('link', { name: /sign in/i })).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: /get pass/i })).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: /sign up/i })).toBeInTheDocument();
     expect(
       screen.queryByRole('link', { name: /my bookings/i })
     ).not.toBeInTheDocument();

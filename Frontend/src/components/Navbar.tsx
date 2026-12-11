@@ -89,7 +89,7 @@ export function Navbar() {
                 to="/register"
                 className="btn-ticket rounded-lg bg-[var(--accent)] px-3.5 py-1.5 text-sm font-semibold text-white hover:bg-[var(--accent-hover)]"
               >
-                Get Pass
+                Sign Up
               </Link>
             </div>
           )}
@@ -178,7 +178,7 @@ export function Navbar() {
                   onClick={() => setMobileOpen(false)}
                   className="btn-ticket flex-1 rounded-lg bg-[var(--accent)] px-3 py-2 text-center text-sm font-semibold text-white"
                 >
-                  Get Pass
+                  Sign Up
                 </Link>
               </div>
             )}
