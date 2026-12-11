@@ -188,7 +188,239 @@ and the commit is pushed to the remote repository.
 -   [x] Test the main user and admin workflows.
 -   [x] Commit and push the completed frontend booking/admin module.
 
-## 11. End-to-end verification and quality
+## 10. Existing improvements and GST calculation
+
+### Backend
+
+- [ ] Update monetary value handling to consistently use INR.
+- [ ] Ensure monetary calculations use decimal-safe types.
+- [ ] Prevent admin accounts from booking tickets.
+- [ ] Enforce admin booking restrictions at the backend API/service level.
+- [ ] Add tests to verify that admin accounts cannot create bookings.
+- [ ] Introduce ticket classes for events.
+- [ ] Allow a minimum of 1 and maximum of 10 ticket classes per event.
+- [ ] Define ticket class fields, including class name, ticket price and
+    available seats.
+- [ ] Validate ticket class names, prices and available seat quantities.
+- [ ] Maintain seat availability separately for each ticket class.
+- [ ] Update booking logic to accept a selected ticket class.
+- [ ] Update cancellation logic to restore seats to the correct ticket
+    class.
+- [ ] Add database constraints and validation for ticket class limits.
+- [ ] Add an optional Google Maps URL field to events.
+- [ ] Validate the optional Google Maps URL.
+- [ ] Allow the venue map link to be added, updated or removed when
+    updating an event.
+- [ ] Return the map URL in event details API responses.
+- [ ] Add a manually configurable GST rate to events.
+- [ ] Allow admins to configure the GST percentage during event
+    creation and update.
+- [ ] Validate GST rate input.
+- [ ] Implement a reusable pricing calculation service.
+- [ ] Calculate base amount, GST amount and final payable amount.
+- [ ] Calculate GST using the selected ticket class price and booking
+    quantity.
+- [ ] Store the GST rate and calculated amounts as a booking snapshot.
+- [ ] Ensure existing bookings retain their original GST calculation
+    when an event's GST rate changes.
+- [ ] Return the complete pricing breakdown in booking API responses.
+- [ ] Ensure GST calculation, booking creation and seat deduction happen
+    within the same database transaction.
+- [ ] Add tests for different GST rates and ticket quantities.
+- [ ] Add tests for decimal precision and rounding.
+- [ ] Add tests for GST snapshot behaviour after an event's GST rate
+    changes.
+- [ ] Add tests for ticket class availability and cancellation.
+- [ ] Add tests for optional Google Maps URL validation.
+- [ ] Run tests, review changes, commit and push the backend improvements
+    module.
+
+### Frontend
+
+- [ ] Replace USD currency display with INR (₹) throughout the
+    application.
+- [ ] Remove booking functionality from admin pages.
+- [ ] Hide booking actions and booking navigation for admin accounts.
+- [ ] Add ticket class management to the existing admin event creation
+    form.
+- [ ] Allow admins to add between 1 and 10 ticket classes.
+- [ ] Provide inputs for ticket class name, price and available seats.
+- [ ] Allow admins to update and remove ticket classes.
+- [ ] Display available ticket classes on event details.
+- [ ] Allow users to select a ticket class before booking.
+- [ ] Display the selected ticket class and its price during booking.
+- [ ] Add an optional Google Maps URL field to the admin event form.
+- [ ] Display the venue as a clickable link when a map URL is available.
+- [ ] Open the map link in Google Maps or the user's browser.
+- [ ] Hide the map link when no URL is configured.
+- [ ] Add a GST percentage field to the admin event form.
+- [ ] Display base amount, GST amount and final payable amount during
+    booking.
+- [ ] Display the pricing breakdown in booking confirmation and booking
+    history.
+- [ ] Ensure all monetary values are displayed in INR.
+- [ ] Test admin and user navigation and booking restrictions.
+- [ ] Test ticket class creation, editing, removal and selection.
+- [ ] Test GST pricing breakdown and validation.
+- [ ] Test optional Google Maps link behaviour.
+- [ ] Run tests, review changes, commit and push the frontend
+    improvements module.
+
+## 11. Event image upload and management
+
+### Backend
+
+- [ ] Implement local image storage for event images.
+- [ ] Define a consistent directory structure for storing event images.
+- [ ] Generate unique filenames to prevent filename collisions.
+- [ ] Validate uploaded image file types.
+- [ ] Validate maximum image file size.
+- [ ] Store image paths/references in the database.
+- [ ] Support a maximum of 3 images per event.
+- [ ] Treat the first uploaded image as the primary event image.
+- [ ] Implement image upload during event creation.
+- [ ] Implement an API to upload images to an existing event.
+- [ ] Implement an API to remove an existing event image.
+- [ ] Support replacing an event image.
+- [ ] Handle primary image selection when an image is removed or
+    replaced.
+- [ ] Ensure event deletion also handles its stored images.
+- [ ] Restrict image upload and removal to authorized admins.
+- [ ] Exclude image data and image references from event list/search API
+    responses.
+- [ ] Create a separate API to retrieve images for a specific event.
+- [ ] Support retrieving the primary image separately if required.
+- [ ] Return appropriate image URLs or paths from image retrieval APIs.
+- [ ] Add tests for image upload during event creation.
+- [ ] Add tests for uploading images to existing events.
+- [ ] Add tests for the maximum 3-image limit.
+- [ ] Add tests for invalid image formats and oversized files.
+- [ ] Add tests for image removal, replacement and primary image
+    handling.
+- [ ] Add tests for image cleanup when an event is deleted.
+- [ ] Verify that event list/search APIs do not return image data.
+- [ ] Run tests, review changes, commit and push the backend image
+    management module.
+
+### Frontend
+
+- [ ] Add image upload controls to the existing event creation form.
+- [ ] Display image previews before submitting the event.
+- [ ] Allow admins to upload a maximum of 3 images.
+- [ ] Clearly identify the primary image.
+- [ ] Add image management to the existing event update form.
+- [ ] Allow admins to remove and replace uploaded images.
+- [ ] Display event images in the event details/booking card.
+- [ ] Display one image at a time.
+- [ ] Implement sliding animation between event images.
+- [ ] Add image navigation controls or indicators.
+- [ ] Fetch event images using the separate image retrieval API.
+- [ ] Avoid fetching images through event list/search APIs.
+- [ ] Handle image loading and failure states.
+- [ ] Test image preview and upload.
+- [ ] Test the 3-image limit.
+- [ ] Test image removal and replacement.
+- [ ] Test primary image display.
+- [ ] Test image carousel navigation and sliding animation.
+- [ ] Run tests, review changes, commit and push the frontend image
+    management module.
+
+## 12. Downloadable booking ticket
+
+### Backend
+
+- [ ] Define the data structure required for a downloadable ticket.
+- [ ] Include relevant event metadata in the ticket data.
+- [ ] Include booking reference/ID.
+- [ ] Include booking date and time.
+- [ ] Include selected ticket class and ticket quantity.
+- [ ] Include the booking pricing breakdown, including GST.
+- [ ] Include the primary event image reference.
+- [ ] Select and integrate a QR code generation library.
+- [ ] Define the QR code payload containing relevant event and booking
+    metadata.
+- [ ] Avoid including unnecessary sensitive user information in the QR
+    code.
+- [ ] Implement QR code generation for a booking.
+- [ ] Create an authenticated ticket download endpoint.
+- [ ] Verify booking ownership before allowing ticket downloads.
+- [ ] Retrieve the required booking and event metadata.
+- [ ] Retrieve the primary event image.
+- [ ] Generate the QR code for the booking.
+- [ ] Ensure one booking download generates one ticket image regardless
+    of the number of tickets booked.
+- [ ] Add tests for ticket data generation.
+- [ ] Add tests for QR code payload correctness.
+- [ ] Add tests for ticket download authorization.
+- [ ] Add tests for bookings containing multiple tickets.
+- [ ] Run tests, review changes, commit and push the backend ticket
+    download module.
+
+### Frontend
+
+- [ ] Add a Download Ticket button to the My Bookings page.
+- [ ] Call the ticket download API when the user clicks the button.
+- [ ] Generate/download one ticket image per booking.
+- [ ] Ensure a booking of 10 tickets still downloads only one image.
+- [ ] Design a readable downloadable ticket layout.
+- [ ] Display event metadata on the ticket.
+- [ ] Display booking metadata and booking reference.
+- [ ] Display selected ticket class and quantity.
+- [ ] Display the primary event image.
+- [ ] Display the generated QR code.
+- [ ] Display the pricing breakdown, including GST.
+- [ ] Ensure text and QR code remain readable in the downloaded image.
+- [ ] Ensure the downloaded ticket image has a consistent layout and
+    suitable resolution.
+- [ ] Test ticket download for a single-ticket booking.
+- [ ] Test ticket download for a multi-ticket booking.
+- [ ] Verify that only one image is downloaded per booking.
+- [ ] Test QR code scanning and payload readability.
+- [ ] Test unauthorized ticket download attempts.
+- [ ] Test ticket image layout and readability.
+- [ ] Run tests, review changes, commit and push the frontend ticket
+    download module.
+
+## 13. Final integration and regression testing
+
+### Backend
+
+- [ ] Verify all database migrations for ticket classes, GST and event
+    images.
+- [ ] Verify relationships between events, ticket classes, bookings and
+    event images.
+- [ ] Verify admin booking restrictions.
+- [ ] Verify ticket class-specific seat availability.
+- [ ] Verify booking and cancellation transactions.
+- [ ] Verify GST calculations and booking snapshots.
+- [ ] Verify optional Google Maps URL handling.
+- [ ] Verify image upload, retrieval, removal and cleanup.
+- [ ] Verify event list/search APIs do not return image data.
+- [ ] Verify ticket download authorization.
+- [ ] Verify QR code payload correctness.
+- [ ] Run the complete backend test suite.
+- [ ] Fix critical defects and add regression tests.
+
+### Frontend
+
+- [ ] Verify INR currency display throughout the application.
+- [ ] Verify admin and user permissions across relevant pages.
+- [ ] Verify ticket class creation and selection.
+- [ ] Verify ticket class-specific booking and cancellation.
+- [ ] Verify GST pricing breakdown in booking flows.
+- [ ] Verify optional Google Maps venue navigation.
+- [ ] Verify event image upload and removal.
+- [ ] Verify primary image selection and carousel behaviour.
+- [ ] Verify downloadable ticket generation.
+- [ ] Verify QR code visibility and readability.
+- [ ] Verify that multiple-ticket bookings download only one ticket
+    image.
+- [ ] Run the complete frontend test suite.
+- [ ] Test the complete admin and user workflows.
+- [ ] Check responsive layouts.
+- [ ] Fix critical defects and add regression tests.
+
+## 14. End-to-end verification and quality
 
 -   [ ] Verify registration and login flow.
 -   [ ] Verify user and admin permissions.
@@ -207,7 +439,7 @@ and the commit is pushed to the remote repository.
 -   [ ] Generate a test report from actual test output.
 -   [ ] Commit and push final quality fixes.
 
-## 12. Documentation and submission
+## 15. Documentation and submission
 
 -   [ ] Write project overview and feature list in README.
 -   [ ] Document prerequisites and environment variables.
