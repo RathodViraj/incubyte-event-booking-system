@@ -44,12 +44,20 @@ export function resolveAssetUrl(pathOrUrl: string): string {
   if (!pathOrUrl) {
     return '';
   }
-  if (/^https?:\/\//i.test(pathOrUrl) || pathOrUrl.startsWith('blob:')) {
-    return pathOrUrl;
+  const trimmed = pathOrUrl.trim();
+  if (
+    /^https?:\/\//i.test(trimmed) ||
+    trimmed.startsWith('blob:') ||
+    trimmed.startsWith('data:')
+  ) {
+    return trimmed;
+  }
+  if (trimmed.startsWith('//')) {
+    return `https:${trimmed}`;
   }
   const baseUrl = getApiBaseUrl();
   const origin = baseUrl.replace(/\/api$/i, '');
-  const normalized = pathOrUrl.startsWith('/') ? pathOrUrl : `/${pathOrUrl}`;
+  const normalized = trimmed.startsWith('/') ? trimmed : `/${trimmed}`;
   return `${origin}${normalized}`;
 }
 

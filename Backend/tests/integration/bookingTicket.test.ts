@@ -1,16 +1,27 @@
 import 'dotenv/config';
+import os from 'os';
+import path from 'path';
 import bcrypt from 'bcrypt';
 import jwt from 'jsonwebtoken';
 import request from 'supertest';
 import { createApp } from '../../src/app';
 import prisma from '../../src/config/database';
 import { ERRORS } from '../../src/errors';
+import { LocalImageStorageProvider } from '../../src/modules/storage/localImageStorage.provider';
 
 jest.setTimeout(60000);
 
 describe('GET /api/bookings/:id/ticket (integration)', () => {
   const testSecret =
     process.env.JWT_SECRET || 'integration-test-jwt-secret-32-chars';
+
+  const buildIsolatedApp = () =>
+    createApp({
+      imageStorageProvider: new LocalImageStorageProvider(
+        path.join(os.tmpdir(), 'billet-ticket-int-storage'),
+        '/api/uploads'
+      ),
+    });
 
   const createdEventIds: string[] = [];
   const createdUserIds: string[] = [];
@@ -138,7 +149,7 @@ describe('GET /api/bookings/:id/ticket (integration)', () => {
   });
 
   it('rejects unauthenticated requests with 401 and invalid booking IDs with 422', async () => {
-    const app = createApp();
+    const app = buildIsolatedApp();
     const validUuid = '11111111-1111-4111-8111-111111111111';
 
     const unauthRes = await request(app).get(
@@ -155,7 +166,7 @@ describe('GET /api/bookings/:id/ticket (integration)', () => {
   });
 
   it('returns 404 when booking ID does not exist', async () => {
-    const app = createApp();
+    const app = buildIsolatedApp();
     const missingId = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
 
     const res = await request(app)
@@ -167,7 +178,7 @@ describe('GET /api/bookings/:id/ticket (integration)', () => {
   });
 
   it('returns 403 when another user or admin tries to download someone else ticket', async () => {
-    const app = createApp();
+    const app = buildIsolatedApp();
     const event = await seedEventWithTicketClassAndImage();
     const vipClass = event.ticketClasses[0];
 
@@ -196,7 +207,7 @@ describe('GET /api/bookings/:id/ticket (integration)', () => {
   });
 
   it('returns 409 for cancelled bookings and omits active QR on /api/bookings/me', async () => {
-    const app = createApp();
+    const app = buildIsolatedApp();
     const event = await seedEventWithTicketClassAndImage();
     const vipClass = event.ticketClasses[0];
 
@@ -231,7 +242,7 @@ describe('GET /api/bookings/:id/ticket (integration)', () => {
   });
 
   it('returns full ticket details, primary image URL, GST breakdown, and exact matching QR with /api/bookings/me for 10-ticket booking', async () => {
-    const app = createApp();
+    const app = buildIsolatedApp();
     const event = await seedEventWithTicketClassAndImage();
     const vipClass = event.ticketClasses[0];
 
@@ -294,7 +305,7 @@ describe('GET /api/bookings/:id/ticket (integration)', () => {
   });
 
   it('still allows ticket download for a confirmed booking after event start time has passed', async () => {
-    const app = createApp();
+    const app = buildIsolatedApp();
     const pastStart = new Date(Date.now() - 30 * 60 * 1000);
     const event = await seedEventWithTicketClassAndImage({
       eventStart: futureDate(1),

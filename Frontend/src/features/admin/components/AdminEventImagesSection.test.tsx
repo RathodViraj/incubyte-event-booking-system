@@ -152,4 +152,72 @@ describe('AdminEventImagesSection', () => {
     });
     expect(screen.queryByText('new-cover.png')).not.toBeInTheDocument();
   });
+
+  it('renders Cloudinary CDN URLs cleanly and displays sync status while uploading', async () => {
+    const user = userEvent.setup();
+    const cloudUrl =
+      'https://res.cloudinary.com/demo-cloud/image/upload/v1/billet/events/evt-9/cloud.webp';
+
+    vi.spyOn(eventsApi, 'getEventImages').mockResolvedValue({
+      eventId: 'evt-9',
+      images: [],
+      primaryImage: null,
+    });
+
+    let resolveUpload!: (val: {
+      eventId: string;
+      images: EventImage[];
+      primaryImage: EventImage | null;
+    }) => void;
+    vi.spyOn(eventsApi, 'uploadEventImages').mockReturnValue(
+      new Promise((resolve) => {
+        resolveUpload = resolve;
+      })
+    );
+
+    render(
+      <AdminEventImagesSection
+        mode="edit"
+        eventId="evt-9"
+        stagedFiles={[]}
+        onStagedFilesChange={vi.fn()}
+      />
+    );
+
+    expect(
+      await screen.findByText(/no images uploaded yet/i)
+    ).toBeInTheDocument();
+
+    const file = new File(['webp'], 'cloud.webp', { type: 'image/webp' });
+    await user.upload(screen.getByLabelText(/upload event images/i), [file]);
+
+    expect(
+      await screen.findByText(/syncing event images with storage/i)
+    ).toBeInTheDocument();
+
+    const uploadedImage: EventImage = {
+      id: 'img-cloud-9',
+      eventId: 'evt-9',
+      url: cloudUrl,
+      originalFilename: 'cloud.webp',
+      mimeType: 'image/webp',
+      sizeBytes: 1024,
+      isPrimary: true,
+      sortOrder: 0,
+      createdAt: '',
+      updatedAt: '',
+    };
+
+    resolveUpload({
+      eventId: 'evt-9',
+      images: [uploadedImage],
+      primaryImage: uploadedImage,
+    });
+
+    const previewImg = await screen.findByAltText('cloud.webp');
+    expect(previewImg).toHaveAttribute('src', cloudUrl);
+    expect(
+      screen.queryByText(/syncing event images with storage/i)
+    ).not.toBeInTheDocument();
+  });
 });

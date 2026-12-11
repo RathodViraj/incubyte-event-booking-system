@@ -234,7 +234,7 @@ Atomically adds seats to an event (and to the specified `ticketClassId` or prima
 
 ## Event Image Endpoints & Pluggable Storage
 
-Event images are persisted behind the `IImageStorageProvider` interface (`Backend/src/modules/storage/imageStorage.types.ts`) and configured via `IMAGE_STORAGE_PROVIDER` (`local` by default, storing files under `uploads/events/<eventId>/<uuid><ext>` and serving them at `/api/uploads/...`). Swapping to Blob/S3 storage requires adding one provider implementation in `storage.factory.ts` without modifying upload routes, controllers, or services. Event list (`GET /api/events`) and search (`GET /api/events/search`) responses exclude image data.
+Event images are persisted behind the `IImageStorageProvider` interface (`Backend/src/modules/storage/imageStorage.types.ts`) and configured via `IMAGE_STORAGE_PROVIDER` (`cloudinary` when Cloudinary credentials or `IMAGE_STORAGE_PROVIDER="cloudinary"` are configured, storing assets under `<CLOUDINARY_FOLDER>/events/<eventId>/<uuid>` on Cloudinary CDN; or `local` to serve files from disk at `/api/uploads/...`). Swapping storage backends only touches `Backend/src/modules/storage/` and `storage.factory.ts` without modifying upload routes, controllers, services, or the frontend. Event list (`GET /api/events`) and search (`GET /api/events/search`) responses exclude image data.
 
 - `POST /api/events` (Admin only) — Also accepts `multipart/form-data` with up to 3 `images` files (JPEG/PNG/WebP, max 10 MB each); the first uploaded image is marked primary.
 - `GET /api/events/:id/images` (Authenticated) — Lists all images for an event (`{ eventId, images, primaryImage }`).

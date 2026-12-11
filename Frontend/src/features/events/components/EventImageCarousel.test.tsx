@@ -118,4 +118,30 @@ describe('EventImageCarousel', () => {
     });
     expect(container.querySelector('img')).toBeNull();
   });
+
+  it('renders external Cloudinary CDN image URLs directly without API origin prefix', async () => {
+    const cloudImage: EventImage = {
+      id: 'img-cloud-1',
+      eventId: 'evt-cloud',
+      url: 'https://res.cloudinary.com/demo-cloud/image/upload/v170000/billet/events/evt-cloud/hero.jpg',
+      originalFilename: 'hero.jpg',
+      mimeType: 'image/jpeg',
+      sizeBytes: 5120,
+      isPrimary: true,
+      sortOrder: 0,
+      createdAt: '',
+      updatedAt: '',
+    };
+
+    vi.spyOn(eventsApi, 'getEventImages').mockResolvedValue({
+      eventId: 'evt-cloud',
+      images: [cloudImage],
+      primaryImage: cloudImage,
+    });
+
+    render(<EventImageCarousel eventId="evt-cloud" eventName="Cloud Fest" />);
+
+    const img = await screen.findByAltText('Cloud Fest — image 1');
+    expect(img).toHaveAttribute('src', cloudImage.url);
+  });
 });

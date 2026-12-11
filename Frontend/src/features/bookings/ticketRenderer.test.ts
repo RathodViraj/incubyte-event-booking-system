@@ -228,4 +228,31 @@ describe('ticketRenderer', () => {
     expect(dataUrl).toBe('data:image/png;base64,fallbackPass==');
     expect(fillTextCalls.join(' | ')).toContain('Sonic Architecture Live');
   });
+
+  it('loads external Cloudinary HTTPS primaryImageUrl verbatim with crossOrigin enabled', async () => {
+    const { ctx, drawImageCalls } = createMockCanvasContext();
+    const mockCanvas = {
+      width: 0,
+      height: 0,
+      getContext: vi.fn(() => ctx),
+      toDataURL: vi.fn(() => 'data:image/png;base64,cloudPass=='),
+    } as unknown as HTMLCanvasElement;
+
+    const loadImage = vi.fn(async (src: string) => {
+      return { src, width: 800, height: 450 } as unknown as HTMLImageElement;
+    });
+
+    const cloudUrl =
+      'https://res.cloudinary.com/demo-cloud/image/upload/v1/billet/events/evt-100/cover.png';
+    const ticket = makeTicket({ primaryImageUrl: cloudUrl });
+
+    const dataUrl = await renderTicketToDataUrl(ticket, {
+      createCanvas: () => mockCanvas,
+      loadImage,
+    });
+
+    expect(dataUrl).toBe('data:image/png;base64,cloudPass==');
+    expect(loadImage).toHaveBeenCalledWith(cloudUrl, true);
+    expect(drawImageCalls.some((d) => d.src === cloudUrl)).toBe(true);
+  });
 });

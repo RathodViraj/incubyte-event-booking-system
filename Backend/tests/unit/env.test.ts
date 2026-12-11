@@ -62,4 +62,26 @@ describe('Environment validation', () => {
       /NODE_ENV/i
     );
   });
+
+  it('validates Cloudinary configuration when IMAGE_STORAGE_PROVIDER is cloudinary', () => {
+    const env = validateEnv({
+      ...validBase,
+      IMAGE_STORAGE_PROVIDER: 'cloudinary',
+      CLOUDINARY_CLOUD_NAME: 'demo-cloud',
+      CLOUDINARY_API_KEY: '123456789',
+      CLOUDINARY_API_SECRET: 'super-secret',
+    });
+
+    expect(env.IMAGE_STORAGE_PROVIDER).toBe('cloudinary');
+    expect(env.CLOUDINARY_CLOUD_NAME).toBe('demo-cloud');
+    expect(env.CLOUDINARY_FOLDER).toBe('billet');
+
+    expect(() =>
+      validateEnv({
+        ...validBase,
+        IMAGE_STORAGE_PROVIDER: 'cloudinary',
+        CLOUDINARY_CLOUD_NAME: 'demo-cloud',
+      })
+    ).toThrow(/CLOUDINARY_API_KEY|CLOUDINARY_API_SECRET/i);
+  });
 });

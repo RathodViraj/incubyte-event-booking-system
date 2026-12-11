@@ -1,5 +1,10 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { ApiClientError, apiRequest, setUnauthorizedHandler } from './client';
+import {
+  ApiClientError,
+  apiRequest,
+  resolveAssetUrl,
+  setUnauthorizedHandler,
+} from './client';
 import {
   clearAuthSession,
   saveAuthSession,
@@ -145,5 +150,25 @@ describe('apiRequest client', () => {
       })
     ).rejects.toBeInstanceOf(ApiClientError);
     expect(onUnauthorized).not.toHaveBeenCalled();
+  });
+
+  it('resolves Cloudinary HTTPS URLs, protocol-relative URLs, blob/data URIs, and local relative paths cleanly', () => {
+    const cloudinaryUrl =
+      'https://res.cloudinary.com/demo-cloud/image/upload/v1/billet/events/evt-1/cover.png';
+
+    expect(resolveAssetUrl(cloudinaryUrl)).toBe(cloudinaryUrl);
+    expect(
+      resolveAssetUrl('//res.cloudinary.com/demo-cloud/image/upload/img.png')
+    ).toBe('https://res.cloudinary.com/demo-cloud/image/upload/img.png');
+    expect(resolveAssetUrl('blob:http://localhost:5173/abc')).toBe(
+      'blob:http://localhost:5173/abc'
+    );
+    expect(resolveAssetUrl('data:image/png;base64,AAA')).toBe(
+      'data:image/png;base64,AAA'
+    );
+    expect(resolveAssetUrl('/api/uploads/events/evt-1/a.png')).toMatch(
+      /\/api\/uploads\/events\/evt-1\/a\.png$/
+    );
+    expect(resolveAssetUrl('')).toBe('');
   });
 });

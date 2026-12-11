@@ -223,6 +223,15 @@ export function AdminEventImagesSection({
         </p>
       )}
 
+      {isMutating && (
+        <p
+          role="status"
+          className="rounded-lg border border-[var(--accent)]/30 bg-[var(--accent-soft)] px-3 py-2 font-mono text-[11px] font-medium text-[var(--accent)]"
+        >
+          Syncing event images with storage...
+        </p>
+      )}
+
       {currentCount < MAX_EVENT_IMAGES && (
         <div>
           <input
@@ -307,7 +316,10 @@ export function AdminEventImagesSection({
                   <img
                     src={resolveAssetUrl(img.url)}
                     alt={img.originalFilename}
-                    className="h-24 w-full object-cover"
+                    className="h-24 w-full object-cover bg-[var(--surface-subtle)]"
+                    onError={(e) => {
+                      e.currentTarget.style.opacity = '0.25';
+                    }}
                   />
                   {img.isPrimary && (
                     <span className="absolute left-2 top-2 rounded-full bg-[var(--accent)] px-2 py-0.5 font-mono text-[9px] font-bold uppercase tracking-wider text-white">
