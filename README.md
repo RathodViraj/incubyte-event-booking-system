@@ -2,7 +2,7 @@
 
 A full-stack Event Ticket Booking System built with Node.js, TypeScript, Express, PostgreSQL (Neon), Prisma ORM, React, Vite, and Tailwind CSS.
 
-> **Current Status:** Module 4 (Authentication module) implemented and verified.
+> **Current Status:** Module 5 (Event management module) implemented and verified.
 
 ## Project Structure
 
@@ -133,3 +133,69 @@ Authorization: Bearer <jwt>
 
 - **Authentication errors (`401`)**: `20001` (`NO_TOKEN_PROVIDED`), `20002` (`INVALID_AUTH_TOKEN`), `20003` (`TOKEN_EXPIRED`).
 - **Authorization errors (`403`)**: `20007` (`ADMIN_ONLY_ROUTE`) for admin-only routes accessed by standard users, `20006` (`FORBIDDEN`) for other role mismatches.
+
+## Event Management Endpoints
+
+All `/api/events` routes require a valid Bearer JWT (`Authorization: Bearer <jwt>`).
+
+### `POST /api/events` (Admin only)
+
+Creates a new upcoming event.
+
+- **Request Body**:
+  ```json
+  {
+    "eventCode": "CONF-2027",
+    "name": "TypeScript Summit",
+    "venue": "Grand Convention Hall",
+    "category": "conference",
+    "eventStart": "2027-05-15T18:00:00.000Z",
+    "ticketPrice": 99.5,
+    "availableSeats": 200
+  }
+  ```
+- **Validation**: Non-empty `eventCode` (max 50), `name` (max 200), `venue` (max 255), `category` (max 100); valid future ISO 8601 `eventStart`; `ticketPrice >= 0`; integer `availableSeats >= 0`.
+- **Success (`201 Created`)**: `{ "success": true, "data": { "event": { ... } } }`.
+- **Errors**: `401` (`20001`/`20002`/`20003`), `403` (`20007` `ADMIN_ONLY_ROUTE`), `400` (`40006` `INVALID_EVENT_DATE`), `409` (`40002` `EVENT_CODE_ALREADY_EXISTS`), `422` (`10008` `VALIDATION_ERROR`).
+
+### `GET /api/events` (Authenticated)
+
+Lists all upcoming events (`eventStart > now`), ordered chronologically by `eventStart` ascending. Sold-out upcoming events (`availableSeats === 0`) remain included.
+
+- **Success (`200 OK`)**: `{ "success": true, "data": { "events": [ ... ] } }`.
+
+### `GET /api/events/search` (Authenticated)
+
+Searches upcoming events (`eventStart > now`) using optional query parameters:
+
+- `name` — Partial, case-insensitive match on event name
+- `venue` — Partial, case-insensitive match on venue
+- `category` — Partial, case-insensitive match on category
+- `startDate` — Inclusive lower date/datetime boundary (`YYYY-MM-DD` expands to `00:00:00.000Z`, or exact ISO 8601 datetime)
+- `endDate` — Inclusive upper date/datetime boundary (`YYYY-MM-DD` expands to `23:59:59.999Z`, or exact ISO 8601 datetime)
+- `minPrice` — Inclusive minimum ticket price (`>= 0`)
+- `maxPrice` — Inclusive maximum ticket price (`>= 0`)
+- **Validation**: Rejects invalid dates/numbers, negative prices, `startDate > endDate`, or `minPrice > maxPrice` with `422` (`10008` `VALIDATION_ERROR`).
+- **Success (`200 OK`)**: `{ "success": true, "data": { "events": [ ... ] } }` (empty array when no matches).
+
+### `PUT /api/events/:id` (Admin only)
+
+Updates one or more event fields (`eventCode`, `name`, `venue`, `category`, `eventStart`, `ticketPrice`, `availableSeats`). Retaining the event's existing `eventCode` is allowed; changing to another event's code is rejected.
+
+- **Success (`200 OK`)**: `{ "success": true, "data": { "event": { ... } } }`.
+- **Errors**: `404` (`40001` `EVENT_NOT_FOUND`), `409` (`40002` `EVENT_CODE_ALREADY_EXISTS`), `400` (`40006` `INVALID_EVENT_DATE`), `422` (`10008` `VALIDATION_ERROR`).
+
+### `DELETE /api/events/:id` (Admin only)
+
+Deletes an event that has no existing bookings.
+
+- **Success (`200 OK`)**: `{ "success": true, "data": { "id": "<uuid>" } }`.
+- **Errors**: `404` (`40001` `EVENT_NOT_FOUND`), `409` (`40003` `EVENT_HAS_BOOKINGS`).
+
+### `POST /api/events/:id/add-seats` (Admin only)
+
+Atomically adds seats to an event.
+
+- **Request Body**: `{ "seats": 50 }` (integer `>= 1`).
+- **Success (`200 OK`)**: `{ "success": true, "data": { "event": { ... } } }`.
+- **Errors**: `404` (`40001` `EVENT_NOT_FOUND`), `422` (`10008` `VALIDATION_ERROR`).

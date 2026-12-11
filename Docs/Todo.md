@@ -72,32 +72,32 @@ and the commit is pushed to the remote repository.
 
 ## 5. Event management module
 
--   [ ] Write tests for event creation, validation and authorization.
--   [ ] Implement admin-only event creation.
--   [ ] Validate required event fields and field formats.
--   [ ] Enforce unique event codes.
--   [ ] Reject invalid ticket prices and seat counts.
--   [ ] Write tests for listing upcoming events.
--   [ ] Implement listing of upcoming events.
--   [ ] Write tests for event search and filters.
--   [ ] Implement search by name.
--   [ ] Implement search by venue.
--   [ ] Implement search by category.
--   [ ] Implement date-range filtering.
--   [ ] Implement price-range filtering.
--   [ ] Test empty search results and filter boundaries.
--   [ ] Write tests for event updates.
--   [ ] Implement admin-only event updates.
--   [ ] Handle duplicate event codes during updates, including unchanged
+-   [x] Write tests for event creation, validation and authorization.
+-   [x] Implement admin-only event creation.
+-   [x] Validate required event fields and field formats.
+-   [x] Enforce unique event codes.
+-   [x] Reject invalid ticket prices and seat counts.
+-   [x] Write tests for listing upcoming events.
+-   [x] Implement listing of upcoming events.
+-   [x] Write tests for event search and filters.
+-   [x] Implement search by name.
+-   [x] Implement search by venue.
+-   [x] Implement search by category.
+-   [x] Implement date-range filtering.
+-   [x] Implement price-range filtering.
+-   [x] Test empty search results and filter boundaries.
+-   [x] Write tests for event updates.
+-   [x] Implement admin-only event updates.
+-   [x] Handle duplicate event codes during updates, including unchanged
     own code.
--   [ ] Write tests for event deletion.
--   [ ] Implement admin-only event deletion and safe handling of
+-   [x] Write tests for event deletion.
+-   [x] Implement admin-only event deletion and safe handling of
     existing bookings.
--   [ ] Write tests for adding seats.
--   [ ] Implement admin-only seat addition with validation.
--   [ ] Verify unauthenticated and non-admin requests are rejected.
--   [ ] Document event endpoints and query parameters.
--   [ ] Run tests, review changes, commit and push the event module.
+-   [x] Write tests for adding seats.
+-   [x] Implement admin-only seat addition with validation.
+-   [x] Verify unauthenticated and non-admin requests are rejected.
+-   [x] Document event endpoints and query parameters.
+-   [x] Run tests, review changes, commit and push the event module.
 
 ## 6. Booking module
 
