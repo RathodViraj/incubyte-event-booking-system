@@ -35,3 +35,9 @@ export interface CreateBookingAtomicInput {
   tickets: number;
   now: Date;
 }
+
+export interface CancelBookingAtomicInput {
+  bookingId: string;
+  userId: string;
+  now: Date;
+}

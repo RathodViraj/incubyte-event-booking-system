@@ -2,7 +2,7 @@
 
 A full-stack Event Ticket Booking System built with Node.js, TypeScript, Express, PostgreSQL (Neon), Prisma ORM, React, Vite, and Tailwind CSS.
 
-> **Current Status:** Module 6 (Booking module) implemented and verified.
+> **Current Status:** Module 7 (Booking cancellation module) implemented and verified (pending review, commit, and push).
 
 ## Project Structure
 
@@ -220,3 +220,13 @@ Atomically books tickets for an upcoming event inside a PostgreSQL transaction u
 Lists only the authenticated user's bookings (ordered by `bookedAt` descending), including each booking's associated event details without exposing any other user's data.
 
 - **Success (`200 OK`)**: `{ "success": true, "data": { "bookings": [ ... ] } }`.
+
+### `POST /api/bookings/:id/cancel` (Authenticated, Booking Owner Only)
+
+Atomically cancels a confirmed booking inside a PostgreSQL transaction before the event starts and restores its booked seats to the event exactly once.
+
+- **Behavior**:
+  - Locks the booking row (`FOR UPDATE`), verifies ownership (`userId === req.user.id`), confirms the booking is not already cancelled, locks the associated event row (`FOR UPDATE`), and verifies `eventStart > now`.
+  - Transitions `bookings.status` from `'confirmed'` to `'cancelled'` and increments `events.available_seats` by `booking.tickets` in the same transaction.
+- **Success (`200 OK`)**: `{ "success": true, "data": { "booking": { ... "status": "cancelled", "event": { ... } } } }`.
+- **Errors**: `401` (`20001`/`20002`/`20003`), `403` (`50006` `BOOKING_OWNERSHIP_REQUIRED`), `404` (`50001` `BOOKING_NOT_FOUND`), `400` (`50005` `CANCELLATION_WINDOW_CLOSED`), `409` (`50004` `BOOKING_ALREADY_CANCELLED`), `422` (`10008` `VALIDATION_ERROR`).

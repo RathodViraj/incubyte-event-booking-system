@@ -36,4 +36,15 @@ export class BookingService {
   async getUserBookings(userId: string): Promise<BookingWithEventEntity[]> {
     return this.bookingRepository.findByUserId(userId);
   }
+
+  async cancelBooking(
+    bookingId: string,
+    userId: string
+  ): Promise<BookingWithEventEntity> {
+    return this.bookingRepository.cancelBookingAtomic({
+      bookingId,
+      userId,
+      now: this.nowProvider(),
+    });
+  }
 }

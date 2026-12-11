@@ -37,6 +37,7 @@ describe('BookingService (unit)', () => {
   beforeEach(() => {
     mockBookingRepository = {
       createBookingAtomic: jest.fn(),
+      cancelBookingAtomic: jest.fn(),
       findByUserId: jest.fn(),
     };
 
@@ -104,6 +105,47 @@ describe('BookingService (unit)', () => {
 
       expect(mockBookingRepository.findByUserId).toHaveBeenCalledWith(userId);
       expect(bookings).toEqual([]);
+    });
+  });
+
+  describe('cancelBooking', () => {
+    it('delegates atomic cancellation with bookingId, userId, and current timestamp', async () => {
+      const cancelledBooking: BookingWithEventEntity = {
+        ...sampleBooking,
+        status: 'cancelled',
+        event: {
+          ...sampleBooking.event,
+          availableSeats: 100,
+        },
+      };
+      mockBookingRepository.cancelBookingAtomic.mockResolvedValue(
+        cancelledBooking
+      );
+
+      const result = await bookingService.cancelBooking(bookingId, userId);
+
+      expect(mockBookingRepository.cancelBookingAtomic).toHaveBeenCalledWith({
+        bookingId,
+        userId,
+        now: fixedNow,
+      });
+      expect(result).toEqual(cancelledBooking);
+    });
+
+    it('propagates cancellation domain errors from the repository', async () => {
+      for (const domainError of [
+        ERRORS.BOOKING_NOT_FOUND,
+        ERRORS.BOOKING_OWNERSHIP_REQUIRED,
+        ERRORS.BOOKING_ALREADY_CANCELLED,
+        ERRORS.CANCELLATION_WINDOW_CLOSED,
+      ]) {
+        mockBookingRepository.cancelBookingAtomic.mockRejectedValueOnce(
+          domainError
+        );
+        await expect(
+          bookingService.cancelBooking(bookingId, userId)
+        ).rejects.toBe(domainError);
+      }
     });
   });
 });

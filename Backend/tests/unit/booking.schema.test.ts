@@ -1,6 +1,25 @@
-import { bookTicketsSchema } from '../../src/modules/bookings/booking.schema';
+import {
+  bookingIdParamSchema,
+  bookTicketsSchema,
+} from '../../src/modules/bookings/booking.schema';
 
 describe('Booking validation schemas (unit)', () => {
+  describe('bookingIdParamSchema', () => {
+    it('accepts a valid UUID', () => {
+      expect(
+        bookingIdParamSchema.safeParse({
+          id: '11111111-1111-4111-8111-111111111111',
+        }).success
+      ).toBe(true);
+    });
+
+    it('rejects invalid UUID ids', () => {
+      expect(bookingIdParamSchema.safeParse({ id: 'not-a-uuid' }).success).toBe(
+        false
+      );
+    });
+  });
+
   describe('bookTicketsSchema', () => {
     it('accepts positive whole numbers between 1 and 10 inclusive', () => {
       expect(bookTicketsSchema.safeParse({ tickets: 1 }).success).toBe(true);

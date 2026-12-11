@@ -57,6 +57,7 @@ describe('Booking routes, auth protection, validation & error responses (unit)',
 
     mockBookingRepository = {
       createBookingAtomic: jest.fn(),
+      cancelBookingAtomic: jest.fn(),
       findByUserId: jest.fn(),
     };
   });
@@ -179,5 +180,91 @@ describe('Booking routes, auth protection, validation & error responses (unit)',
     expect(res.body.data.bookings).toHaveLength(1);
     expect(res.body.data.bookings[0].id).toBe(bookingId);
     expect(mockBookingRepository.findByUserId).toHaveBeenCalledWith(userId);
+  });
+
+  describe('POST /api/bookings/:id/cancel', () => {
+    it('rejects unauthenticated cancellation requests with 401 NO_TOKEN_PROVIDED', async () => {
+      const app = buildTestApp();
+
+      const res = await request(app).post(`/api/bookings/${bookingId}/cancel`);
+
+      expect(res.status).toBe(401);
+      expect(res.body.error.code).toBe(ERRORS.NO_TOKEN_PROVIDED.errorCode);
+    });
+
+    it('rejects invalid booking ID params with 422 VALIDATION_ERROR', async () => {
+      const app = buildTestApp();
+
+      const res = await request(app)
+        .post('/api/bookings/not-a-uuid/cancel')
+        .set('Authorization', `Bearer ${userToken}`);
+
+      expect(res.status).toBe(422);
+      expect(res.body.error.code).toBe(ERRORS.VALIDATION_ERROR.errorCode);
+      expect(mockBookingRepository.cancelBookingAtomic).not.toHaveBeenCalled();
+    });
+
+    it('cancels a booking for the authenticated owner and returns 200 with updated booking', async () => {
+      const app = buildTestApp();
+      const cancelledBooking: BookingWithEventEntity = {
+        ...sampleBooking,
+        status: 'cancelled',
+        event: {
+          ...sampleBooking.event,
+          availableSeats: 50,
+        },
+      };
+      mockBookingRepository.cancelBookingAtomic.mockResolvedValue(
+        cancelledBooking
+      );
+
+      const res = await request(app)
+        .post(`/api/bookings/${bookingId}/cancel`)
+        .set('Authorization', `Bearer ${userToken}`);
+
+      expect(res.status).toBe(200);
+      expect(res.body.success).toBe(true);
+      expect(res.body.data.booking).toMatchObject({
+        id: bookingId,
+        status: 'cancelled',
+        event: {
+          availableSeats: 50,
+        },
+      });
+      expect(mockBookingRepository.cancelBookingAtomic).toHaveBeenCalledWith({
+        bookingId,
+        userId,
+        now: fixedNow,
+      });
+    });
+
+    it('maps cancellation domain errors consistently through errorHandler', async () => {
+      const app = buildTestApp();
+
+      const cases = [
+        { err: ERRORS.BOOKING_NOT_FOUND, status: 404 },
+        { err: ERRORS.BOOKING_OWNERSHIP_REQUIRED, status: 403 },
+        { err: ERRORS.BOOKING_ALREADY_CANCELLED, status: 409 },
+        { err: ERRORS.CANCELLATION_WINDOW_CLOSED, status: 400 },
+      ];
+
+      for (const testCase of cases) {
+        mockBookingRepository.cancelBookingAtomic.mockRejectedValueOnce(
+          testCase.err
+        );
+        const res = await request(app)
+          .post(`/api/bookings/${bookingId}/cancel`)
+          .set('Authorization', `Bearer ${userToken}`);
+
+        expect(res.status).toBe(testCase.status);
+        expect(res.body).toEqual({
+          success: false,
+          error: {
+            code: testCase.err.errorCode,
+            message: testCase.err.message,
+          },
+        });
+      }
+    });
   });
 });

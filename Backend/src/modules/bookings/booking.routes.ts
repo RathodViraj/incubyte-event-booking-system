@@ -4,7 +4,7 @@ import { validateRequest } from '../../middleware/validateRequest';
 import { eventIdParamSchema } from '../events/event.schema';
 import { BookingController } from './booking.controller';
 import { PrismaBookingRepository } from './booking.repository';
-import { bookTicketsSchema } from './booking.schema';
+import { bookingIdParamSchema, bookTicketsSchema } from './booking.schema';
 import { BookingService } from './booking.service';
 
 export function createDefaultBookingController(): BookingController {
@@ -35,6 +35,11 @@ export function createBookingRouter(
 
   router.use(authenticate);
   router.get('/me', controller.getMyBookings);
+  router.post(
+    '/:id/cancel',
+    validateRequest({ params: bookingIdParamSchema }),
+    controller.cancelBooking
+  );
 
   return router;
 }

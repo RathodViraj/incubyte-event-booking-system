@@ -4,12 +4,16 @@ import { ERRORS } from '../../errors';
 import {
   BookingStatus,
   BookingWithEventEntity,
+  CancelBookingAtomicInput,
   CreateBookingAtomicInput,
 } from './booking.types';
 
 export interface IBookingRepository {
   createBookingAtomic(
     input: CreateBookingAtomicInput
+  ): Promise<BookingWithEventEntity>;
+  cancelBookingAtomic(
+    input: CancelBookingAtomicInput
   ): Promise<BookingWithEventEntity>;
   findByUserId(userId: string): Promise<BookingWithEventEntity[]>;
 }
@@ -19,6 +23,19 @@ interface LockedEventRow {
   event_start: Date;
   ticket_price: Prisma.Decimal | string | number;
   available_seats: number;
+}
+
+interface LockedBookingRow {
+  id: string;
+  user_id: string;
+  event_id: string;
+  tickets: number;
+  status: string;
+}
+
+interface LockedEventStartRow {
+  id: string;
+  event_start: Date;
 }
 
 function mapPrismaBookingWithEvent(
@@ -137,6 +154,88 @@ export class PrismaBookingRepository implements IBookingRepository {
 
     return records.map((record) =>
       mapPrismaBookingWithEvent(record, record.event)
+    );
+  }
+
+  async cancelBookingAtomic(
+    input: CancelBookingAtomicInput
+  ): Promise<BookingWithEventEntity> {
+    return this.prisma.$transaction(
+      async (tx) => {
+        // Lock the booking row first so concurrent cancellations serialize
+        // and cannot restore seats more than once.
+        const lockedBookings = await tx.$queryRaw<LockedBookingRow[]>`
+          SELECT id, user_id, event_id, tickets, status
+          FROM bookings
+          WHERE id = ${input.bookingId}::uuid
+          FOR UPDATE
+        `;
+
+        const lockedBooking = lockedBookings[0];
+        if (!lockedBooking) {
+          throw ERRORS.BOOKING_NOT_FOUND;
+        }
+
+        if (lockedBooking.user_id !== input.userId) {
+          throw ERRORS.BOOKING_OWNERSHIP_REQUIRED;
+        }
+
+        if (lockedBooking.status === 'cancelled') {
+          throw ERRORS.BOOKING_ALREADY_CANCELLED;
+        }
+
+        const lockedEvents = await tx.$queryRaw<LockedEventStartRow[]>`
+          SELECT id, event_start
+          FROM events
+          WHERE id = ${lockedBooking.event_id}::uuid
+          FOR UPDATE
+        `;
+
+        const lockedEvent = lockedEvents[0];
+        if (!lockedEvent) {
+          throw ERRORS.EVENT_NOT_FOUND;
+        }
+
+        if (
+          new Date(lockedEvent.event_start).getTime() <= input.now.getTime()
+        ) {
+          throw ERRORS.CANCELLATION_WINDOW_CLOSED;
+        }
+
+        const transition = await tx.booking.updateMany({
+          where: {
+            id: input.bookingId,
+            userId: input.userId,
+            status: 'confirmed',
+          },
+          data: {
+            status: 'cancelled',
+          },
+        });
+
+        if (transition.count !== 1) {
+          throw ERRORS.BOOKING_ALREADY_CANCELLED;
+        }
+
+        const updatedEvent = await tx.event.update({
+          where: { id: lockedBooking.event_id },
+          data: {
+            availableSeats: {
+              increment: Number(lockedBooking.tickets),
+            },
+          },
+        });
+
+        const updatedBooking = await tx.booking.findUniqueOrThrow({
+          where: { id: input.bookingId },
+        });
+
+        return mapPrismaBookingWithEvent(updatedBooking, updatedEvent);
+      },
+      {
+        maxWait: 10000,
+        timeout: 15000,
+      }
     );
   }
 }

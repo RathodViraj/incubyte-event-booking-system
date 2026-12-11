@@ -4,6 +4,10 @@ import {
   MIN_TICKETS_PER_BOOKING,
 } from './booking.types';
 
+export const bookingIdParamSchema = z.object({
+  id: z.string('Booking ID is required').uuid('Invalid booking ID'),
+});
+
 export const bookTicketsSchema = z.object({
   tickets: z
     .number('Ticket count must be a number')
@@ -18,4 +22,5 @@ export const bookTicketsSchema = z.object({
     ),
 });
 
+export type BookingIdParam = z.infer<typeof bookingIdParamSchema>;
 export type BookTicketsInput = z.infer<typeof bookTicketsSchema>;

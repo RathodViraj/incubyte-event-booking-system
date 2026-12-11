@@ -128,19 +128,19 @@ and the commit is pushed to the remote repository.
 
 ## 7. Booking cancellation module
 
--   [ ] Write tests for cancellation rules before implementation.
--   [ ] Allow only the booking owner to cancel.
--   [ ] Reject cancellation by another user.
--   [ ] Reject cancellation after the event starts.
--   [ ] Reject cancellation of an already-cancelled booking.
--   [ ] Implement atomic transition from confirmed to cancelled.
--   [ ] Restore the exact ticket quantity to available seats in the same
+-   [x] Write tests for cancellation rules before implementation.
+-   [x] Allow only the booking owner to cancel.
+-   [x] Reject cancellation by another user.
+-   [x] Reject cancellation after the event starts.
+-   [x] Reject cancellation of an already-cancelled booking.
+-   [x] Implement atomic transition from confirmed to cancelled.
+-   [x] Restore the exact ticket quantity to available seats in the same
     transaction.
--   [ ] Prevent repeated or concurrent cancellation from restoring seats
+-   [x] Prevent repeated or concurrent cancellation from restoring seats
     twice.
--   [ ] Test rollback when cancellation fails.
--   [ ] Test unknown booking IDs.
--   [ ] Test that cancellation does not affect another event or booking.
+-   [x] Test rollback when cancellation fails.
+-   [x] Test unknown booking IDs.
+-   [x] Test that cancellation does not affect another event or booking.
 -   [ ] Run tests, review changes, commit and push the cancellation
     module.
 
