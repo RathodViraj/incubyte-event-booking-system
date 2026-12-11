@@ -33,3 +33,7 @@ Thumbs.db
 # Vite / TypeScript cache
 *.tsbuildinfo
 .vite/
+
+# Local uploaded event images
+Backend/uploads/
+uploads/

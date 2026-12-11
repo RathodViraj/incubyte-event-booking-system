@@ -266,6 +266,11 @@ export const eventIdParamSchema = z.object({
   id: z.string('Event ID is required').uuid('Invalid event ID'),
 });
 
+export const eventImageIdParamSchema = z.object({
+  id: z.string('Event ID is required').uuid('Invalid event ID'),
+  imageId: z.string('Image ID is required').uuid('Invalid image ID'),
+});
+
 export const createEventSchema = z
   .object({
     eventCode: eventCodeField,
@@ -475,6 +480,7 @@ export const searchEventsQuerySchema = z
   });
 
 export type EventIdParam = z.infer<typeof eventIdParamSchema>;
+export type EventImageIdParam = z.infer<typeof eventImageIdParamSchema>;
 export type CreateEventInput = z.infer<typeof createEventSchema>;
 export type UpdateEventInput = z.infer<typeof updateEventSchema>;
 export type AddSeatsInput = z.infer<typeof addSeatsSchema>;

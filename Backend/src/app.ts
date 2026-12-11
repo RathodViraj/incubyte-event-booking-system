@@ -10,11 +10,14 @@ import {
 } from './modules/bookings/booking.routes';
 import { EventController } from './modules/events/event.controller';
 import { createEventRouter } from './modules/events/event.routes';
+import { IImageStorageProvider } from './modules/storage/imageStorage.types';
+import { createImageStorageProvider } from './modules/storage/storage.factory';
 
 export interface CreateAppOptions {
   corsOrigin?: string;
   eventController?: EventController;
   bookingController?: BookingController;
+  imageStorageProvider?: IImageStorageProvider;
   mountRoutes?: (app: Express) => void;
 }
 
@@ -22,6 +25,8 @@ export function createApp(options: CreateAppOptions = {}): Express {
   const app = express();
   const corsOrigin =
     options.corsOrigin ?? process.env.CORS_ORIGIN ?? 'http://localhost:5173';
+  const imageStorageProvider =
+    options.imageStorageProvider ?? createImageStorageProvider();
 
   app.use(
     cors({
@@ -29,6 +34,16 @@ export function createApp(options: CreateAppOptions = {}): Express {
     })
   );
   app.use(express.json());
+
+  const staticMount = imageStorageProvider.getStaticMountConfig?.();
+  if (staticMount) {
+    app.use(
+      staticMount.routePath,
+      express.static(staticMount.directoryPath, {
+        maxAge: '1h',
+      })
+    );
+  }
 
   app.get('/api/health', (_req: Request, res: Response) => {
     res.status(200).json({
@@ -39,7 +54,13 @@ export function createApp(options: CreateAppOptions = {}): Express {
   });
 
   app.use('/api/auth', createAuthRouter());
-  app.use('/api/events', createEventRouter(options.eventController));
+  app.use(
+    '/api/events',
+    createEventRouter({
+      eventController: options.eventController,
+      imageStorageProvider,
+    })
+  );
   app.use('/api/events', createEventBookingRouter(options.bookingController));
   app.use('/api/bookings', createBookingRouter(options.bookingController));
 

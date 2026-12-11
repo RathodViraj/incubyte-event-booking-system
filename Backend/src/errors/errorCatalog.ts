@@ -101,6 +101,27 @@ export const ERRORS = {
     40008,
     409
   ),
+  INVALID_IMAGE_TYPE: new RequestError(
+    'Only JPEG, PNG, and WebP images are allowed',
+    40009,
+    422
+  ),
+  IMAGE_FILE_TOO_LARGE: new RequestError(
+    'Image file size must not exceed 10 MB',
+    40010,
+    413
+  ),
+  MAX_EVENT_IMAGES_EXCEEDED: new RequestError(
+    'An event can have at most 3 images',
+    40011,
+    409
+  ),
+  EVENT_IMAGE_NOT_FOUND: new RequestError('Event image not found', 40012, 404),
+  IMAGE_FILE_REQUIRED: new RequestError(
+    'At least one image file is required',
+    40013,
+    422
+  ),
 
   // Booking (5xxxx)
   BOOKING_NOT_FOUND: new RequestError('Booking not found', 50001, 404),

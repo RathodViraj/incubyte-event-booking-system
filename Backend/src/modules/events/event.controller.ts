@@ -9,9 +9,13 @@ import {
 } from './event.schema';
 import { EventService } from './event.service';
 import { DEFAULT_EVENTS_LIMIT, DEFAULT_EVENTS_PAGE } from './event.types';
+import { EventImageService, UploadedImageFile } from './eventImage.service';
 
 export class EventController {
-  constructor(private readonly eventService: EventService) {}
+  constructor(
+    private readonly eventService: EventService,
+    private readonly eventImageService?: EventImageService
+  ) {}
 
   createEvent = async (
     req: Request,
@@ -19,9 +23,24 @@ export class EventController {
     next: NextFunction
   ): Promise<void> => {
     try {
+      const files = (req.files as UploadedImageFile[] | undefined) ?? [];
+      if (files.length > 0 && this.eventImageService) {
+        this.eventImageService.validateFiles(files);
+      }
+
       const event = await this.eventService.createEvent(
         req.body as CreateEventInput
       );
+
+      if (files.length > 0 && this.eventImageService) {
+        try {
+          await this.eventImageService.uploadImages(event.id, files);
+        } catch (uploadError) {
+          await this.eventService.deleteEvent(event.id).catch(() => undefined);
+          throw uploadError;
+        }
+      }
+
       res.status(201).json({
         success: true,
         data: { event },

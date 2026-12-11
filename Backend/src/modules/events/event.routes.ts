@@ -2,22 +2,68 @@ import { Router } from 'express';
 import { authenticate } from '../../middleware/authenticate';
 import { requireAdmin } from '../../middleware/authorize';
 import { validateRequest } from '../../middleware/validateRequest';
+import { IImageStorageProvider } from '../storage/imageStorage.types';
+import { createImageStorageProvider } from '../storage/storage.factory';
 import { EventController } from './event.controller';
 import { PrismaEventRepository } from './event.repository';
 import {
   addSeatsSchema,
   createEventSchema,
   eventIdParamSchema,
+  eventImageIdParamSchema,
   listEventsQuerySchema,
   searchEventsQuerySchema,
   updateEventSchema,
 } from './event.schema';
 import { EventService } from './event.service';
+import { EventImageController } from './eventImage.controller';
+import { PrismaEventImageRepository } from './eventImage.repository';
+import { EventImageService } from './eventImage.service';
+import {
+  parseOptionalMultipartEventCreate,
+  uploadMultipleEventImages,
+  uploadSingleEventImage,
+} from './eventImage.upload';
 
-export function createEventRouter(controller?: EventController): Router {
+export interface CreateEventRouterOptions {
+  eventController?: EventController;
+  eventImageController?: EventImageController;
+  imageStorageProvider?: IImageStorageProvider;
+}
+
+export function createEventRouter(
+  controllerOrOptions?: EventController | CreateEventRouterOptions
+): Router {
+  const options: CreateEventRouterOptions =
+    controllerOrOptions instanceof EventController
+      ? { eventController: controllerOrOptions }
+      : (controllerOrOptions ?? {});
+
+  const eventRepository = new PrismaEventRepository();
+  const imageRepository = new PrismaEventImageRepository();
+  const storageProvider =
+    options.imageStorageProvider ?? createImageStorageProvider();
+
+  const eventImageService = new EventImageService(
+    eventRepository,
+    imageRepository,
+    storageProvider
+  );
+
   const eventController =
-    controller ??
-    new EventController(new EventService(new PrismaEventRepository()));
+    options.eventController ??
+    new EventController(
+      new EventService(
+        eventRepository,
+        undefined,
+        imageRepository,
+        storageProvider
+      ),
+      eventImageService
+    );
+
+  const eventImageController =
+    options.eventImageController ?? new EventImageController(eventImageService);
 
   const router = Router();
 
@@ -38,6 +84,7 @@ export function createEventRouter(controller?: EventController): Router {
   router.post(
     '/',
     requireAdmin,
+    parseOptionalMultipartEventCreate,
     validateRequest({ body: createEventSchema }),
     eventController.createEvent
   );
@@ -61,6 +108,49 @@ export function createEventRouter(controller?: EventController): Router {
     requireAdmin,
     validateRequest({ params: eventIdParamSchema, body: addSeatsSchema }),
     eventController.addSeats
+  );
+
+  // Separate Event Image Endpoints
+  router.get(
+    '/:id/images',
+    validateRequest({ params: eventIdParamSchema }),
+    eventImageController.listImages
+  );
+
+  router.get(
+    '/:id/images/primary',
+    validateRequest({ params: eventIdParamSchema }),
+    eventImageController.getPrimaryImage
+  );
+
+  router.post(
+    '/:id/images',
+    requireAdmin,
+    validateRequest({ params: eventIdParamSchema }),
+    uploadMultipleEventImages,
+    eventImageController.uploadImages
+  );
+
+  router.put(
+    '/:id/images/:imageId',
+    requireAdmin,
+    validateRequest({ params: eventImageIdParamSchema }),
+    uploadSingleEventImage,
+    eventImageController.replaceImage
+  );
+
+  router.patch(
+    '/:id/images/:imageId/primary',
+    requireAdmin,
+    validateRequest({ params: eventImageIdParamSchema }),
+    eventImageController.setPrimaryImage
+  );
+
+  router.delete(
+    '/:id/images/:imageId',
+    requireAdmin,
+    validateRequest({ params: eventImageIdParamSchema }),
+    eventImageController.deleteImage
   );
 
   return router;

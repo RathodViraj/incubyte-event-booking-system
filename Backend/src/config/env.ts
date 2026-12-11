@@ -20,6 +20,8 @@ const envSchema = z.object({
     .trim()
     .min(16, 'JWT_SECRET must be at least 16 characters long'),
   JWT_EXPIRES_IN: z.string().trim().min(1).default('1d'),
+  IMAGE_STORAGE_PROVIDER: z.enum(['local', 'blob']).default('local'),
+  LOCAL_UPLOAD_DIR: z.string().trim().min(1).default('uploads'),
 });
 
 export type EnvConfig = z.infer<typeof envSchema>;

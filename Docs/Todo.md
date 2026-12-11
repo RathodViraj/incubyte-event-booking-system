@@ -188,7 +188,7 @@ and the commit is pushed to the remote repository.
 -   [x] Test the main user and admin workflows.
 -   [x] Commit and push the completed frontend booking/admin module.
 
-## 10. Existing improvements and GST calculation
+## 11. Existing improvements and GST calculation
 
 ### Backend
 
@@ -266,40 +266,41 @@ and the commit is pushed to the remote repository.
 - [x] Run tests, review changes, commit and push the frontend
     improvements module.
 
-## 11. Event image upload and management
+## 12. Event image upload and management
 
 ### Backend
 
-- [ ] Implement local image storage for event images.
-- [ ] Define a consistent directory structure for storing event images.
-- [ ] Generate unique filenames to prevent filename collisions.
-- [ ] Validate uploaded image file types.
-- [ ] Validate maximum image file size.
-- [ ] Store image paths/references in the database.
-- [ ] Support a maximum of 3 images per event.
-- [ ] Treat the first uploaded image as the primary event image.
-- [ ] Implement image upload during event creation.
-- [ ] Implement an API to upload images to an existing event.
-- [ ] Implement an API to remove an existing event image.
-- [ ] Support replacing an event image.
-- [ ] Handle primary image selection when an image is removed or
+- [x] Implement local image storage for event images.
+- [x] Define a consistent directory structure for storing event images.
+- [x] Generate unique filenames to prevent filename collisions.
+- [x] Validate uploaded image file types.
+- [x] Validate maximum image file size.
+- [x] Store image paths/references in the database.
+- [x] Support a maximum of 3 images per event.
+- [x] Support 10 MB max size limit 
+- [x] Treat the first uploaded image as the primary event image.
+- [x] Implement image upload during event creation.
+- [x] Implement an API to upload images to an existing event.
+- [x] Implement an API to remove an existing event image.
+- [x] Support replacing an event image.
+- [x] Handle primary image selection when an image is removed or
     replaced.
-- [ ] Ensure event deletion also handles its stored images.
-- [ ] Restrict image upload and removal to authorized admins.
-- [ ] Exclude image data and image references from event list/search API
+- [x] Ensure event deletion also handles its stored images.
+- [x] Restrict image upload and removal to authorized admins.
+- [x] Exclude image data and image references from event list/search API
     responses.
-- [ ] Create a separate API to retrieve images for a specific event.
-- [ ] Support retrieving the primary image separately if required.
-- [ ] Return appropriate image URLs or paths from image retrieval APIs.
-- [ ] Add tests for image upload during event creation.
-- [ ] Add tests for uploading images to existing events.
-- [ ] Add tests for the maximum 3-image limit.
-- [ ] Add tests for invalid image formats and oversized files.
-- [ ] Add tests for image removal, replacement and primary image
+- [x] Create a separate API to retrieve images for a specific event.
+- [x] Support retrieving the primary image separately if required.
+- [x] Return appropriate image URLs or paths from image retrieval APIs.
+- [x] Add tests for image upload during event creation.
+- [x] Add tests for uploading images to existing events.
+- [x] Add tests for the maximum 3-image limit.
+- [x] Add tests for invalid image formats and oversized files.
+- [x] Add tests for image removal, replacement and primary image
     handling.
-- [ ] Add tests for image cleanup when an event is deleted.
-- [ ] Verify that event list/search APIs do not return image data.
-- [ ] Run tests, review changes, commit and push the backend image
+- [x] Add tests for image cleanup when an event is deleted.
+- [x] Verify that event list/search APIs do not return image data.
+- [x] Run tests, review changes, commit and push the backend image
     management module.
 
 ### Frontend
@@ -325,7 +326,7 @@ and the commit is pushed to the remote repository.
 - [ ] Run tests, review changes, commit and push the frontend image
     management module.
 
-## 12. Downloadable booking ticket
+## 13. Downloadable booking ticket
 
 ### Backend
 
@@ -380,45 +381,6 @@ and the commit is pushed to the remote repository.
 - [ ] Test ticket image layout and readability.
 - [ ] Run tests, review changes, commit and push the frontend ticket
     download module.
-
-## 13. Final integration and regression testing
-
-### Backend
-
-- [ ] Verify all database migrations for ticket classes, GST and event
-    images.
-- [ ] Verify relationships between events, ticket classes, bookings and
-    event images.
-- [ ] Verify admin booking restrictions.
-- [ ] Verify ticket class-specific seat availability.
-- [ ] Verify booking and cancellation transactions.
-- [ ] Verify GST calculations and booking snapshots.
-- [ ] Verify optional Google Maps URL handling.
-- [ ] Verify image upload, retrieval, removal and cleanup.
-- [ ] Verify event list/search APIs do not return image data.
-- [ ] Verify ticket download authorization.
-- [ ] Verify QR code payload correctness.
-- [ ] Run the complete backend test suite.
-- [ ] Fix critical defects and add regression tests.
-
-### Frontend
-
-- [ ] Verify INR currency display throughout the application.
-- [ ] Verify admin and user permissions across relevant pages.
-- [ ] Verify ticket class creation and selection.
-- [ ] Verify ticket class-specific booking and cancellation.
-- [ ] Verify GST pricing breakdown in booking flows.
-- [ ] Verify optional Google Maps venue navigation.
-- [ ] Verify event image upload and removal.
-- [ ] Verify primary image selection and carousel behaviour.
-- [ ] Verify downloadable ticket generation.
-- [ ] Verify QR code visibility and readability.
-- [ ] Verify that multiple-ticket bookings download only one ticket
-    image.
-- [ ] Run the complete frontend test suite.
-- [ ] Test the complete admin and user workflows.
-- [ ] Check responsive layouts.
-- [ ] Fix critical defects and add regression tests.
 
 ## 14. End-to-end verification and quality
 

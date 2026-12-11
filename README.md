@@ -232,6 +232,18 @@ Atomically adds seats to an event (and to the specified `ticketClassId` or prima
 - **Success (`200 OK`)**: `{ "success": true, "data": { "event": { ... } } }`.
 - **Errors**: `404` (`40001` `EVENT_NOT_FOUND`, `40007` `TICKET_CLASS_NOT_FOUND`), `422` (`10008` `VALIDATION_ERROR`).
 
+## Event Image Endpoints & Pluggable Storage
+
+Event images are persisted behind the `IImageStorageProvider` interface (`Backend/src/modules/storage/imageStorage.types.ts`) and configured via `IMAGE_STORAGE_PROVIDER` (`local` by default, storing files under `uploads/events/<eventId>/<uuid><ext>` and serving them at `/api/uploads/...`). Swapping to Blob/S3 storage requires adding one provider implementation in `storage.factory.ts` without modifying upload routes, controllers, or services. Event list (`GET /api/events`) and search (`GET /api/events/search`) responses exclude image data.
+
+- `POST /api/events` (Admin only) — Also accepts `multipart/form-data` with up to 3 `images` files (JPEG/PNG/WebP, max 10 MB each); the first uploaded image is marked primary.
+- `GET /api/events/:id/images` (Authenticated) — Lists all images for an event (`{ eventId, images, primaryImage }`).
+- `GET /api/events/:id/images/primary` (Authenticated) — Retrieves the primary image for an event (`{ eventId, primaryImage }`).
+- `POST /api/events/:id/images` (Admin only, `multipart/form-data` `images` field) — Uploads 1–3 images (enforcing max 3 images per event).
+- `PUT /api/events/:id/images/:imageId` (Admin only, `multipart/form-data` `image` field) — Replaces an existing image while preserving primary/order state and cleaning up the previous file.
+- `PATCH /api/events/:id/images/:imageId/primary` (Admin only) — Marks an existing image as the primary event image.
+- `DELETE /api/events/:id/images/:imageId` (Admin only) — Removes an image from DB and storage, automatically promoting the next remaining image if the primary image was removed.
+
 ## Booking Endpoints
 
 All booking endpoints require a valid Bearer JWT (`Authorization: Bearer <jwt>`).
