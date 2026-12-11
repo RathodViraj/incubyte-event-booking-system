@@ -330,31 +330,31 @@ and the commit is pushed to the remote repository.
 
 ### Backend
 
-- [ ] Define the data structure required for a downloadable ticket.
-- [ ] Include relevant event metadata in the ticket data.
-- [ ] Include booking reference/ID.
-- [ ] Include booking date and time.
-- [ ] Include selected ticket class and ticket quantity.
-- [ ] Include the booking pricing breakdown, including GST.
-- [ ] Include the primary event image reference.
-- [ ] Select and integrate a QR code generation library.
-- [ ] Define the QR code payload containing relevant event and booking
+- [x] Define the data structure required for a downloadable ticket.
+- [x] Include relevant event metadata in the ticket data.
+- [x] Include booking reference/ID.
+- [x] Include booking date and time.
+- [x] Include selected ticket class and ticket quantity.
+- [x] Include the booking pricing breakdown, including GST.
+- [x] Include the primary event image reference.
+- [x] Select and integrate a QR code generation library.
+- [x] Define the QR code payload containing relevant event and booking
     metadata.
-- [ ] Avoid including unnecessary sensitive user information in the QR
+- [x] Avoid including unnecessary sensitive user information in the QR
     code.
-- [ ] Implement QR code generation for a booking.
-- [ ] Create an authenticated ticket download endpoint.
-- [ ] Verify booking ownership before allowing ticket downloads.
-- [ ] Retrieve the required booking and event metadata.
-- [ ] Retrieve the primary event image.
-- [ ] Generate the QR code for the booking.
-- [ ] Ensure one booking download generates one ticket image regardless
+- [x] Implement QR code generation for a booking.
+- [x] Create an authenticated ticket download endpoint.
+- [x] Verify booking ownership before allowing ticket downloads.
+- [x] Retrieve the required booking and event metadata.
+- [x] Retrieve the primary event image.
+- [x] Generate the QR code for the booking.
+- [x] Ensure one booking download generates one ticket image regardless
     of the number of tickets booked.
-- [ ] Add tests for ticket data generation.
-- [ ] Add tests for QR code payload correctness.
-- [ ] Add tests for ticket download authorization.
-- [ ] Add tests for bookings containing multiple tickets.
-- [ ] Run tests, review changes, commit and push the backend ticket
+- [x] Add tests for ticket data generation.
+- [x] Add tests for QR code payload correctness.
+- [x] Add tests for ticket download authorization.
+- [x] Add tests for bookings containing multiple tickets.
+- [x] Run tests, review changes, commit and push the backend ticket
     download module.
 
 ### Frontend

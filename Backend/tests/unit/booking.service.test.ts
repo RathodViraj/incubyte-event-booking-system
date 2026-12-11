@@ -49,6 +49,7 @@ describe('BookingService (unit)', () => {
       createBookingAtomic: jest.fn(),
       cancelBookingAtomic: jest.fn(),
       findByUserId: jest.fn(),
+      findByIdWithEvent: jest.fn(),
     };
 
     bookingService = new BookingService(mockBookingRepository, () => fixedNow);

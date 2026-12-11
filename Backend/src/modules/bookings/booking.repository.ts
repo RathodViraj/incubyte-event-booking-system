@@ -17,6 +17,7 @@ export interface IBookingRepository {
     input: CancelBookingAtomicInput
   ): Promise<BookingWithEventEntity>;
   findByUserId(userId: string): Promise<BookingWithEventEntity[]>;
+  findByIdWithEvent(bookingId: string): Promise<BookingWithEventEntity | null>;
 }
 
 interface LockedEventRow {
@@ -224,6 +225,21 @@ export class PrismaBookingRepository implements IBookingRepository {
     return records.map((record) =>
       mapPrismaBookingWithEvent(record, record.event)
     );
+  }
+
+  async findByIdWithEvent(
+    bookingId: string
+  ): Promise<BookingWithEventEntity | null> {
+    const record = await this.prisma.booking.findUnique({
+      where: { id: bookingId },
+      include: { event: true },
+    });
+
+    if (!record) {
+      return null;
+    }
+
+    return mapPrismaBookingWithEvent(record, record.event);
   }
 
   async cancelBookingAtomic(

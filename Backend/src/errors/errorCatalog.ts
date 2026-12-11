@@ -155,6 +155,11 @@ export const ERRORS = {
     50007,
     400
   ),
+  TICKET_UNAVAILABLE_FOR_CANCELLED_BOOKING: new RequestError(
+    'Ticket cannot be downloaded for a cancelled booking',
+    50008,
+    409
+  ),
 } as const;
 
 export function handleUnknownError(error: unknown): RequestError {

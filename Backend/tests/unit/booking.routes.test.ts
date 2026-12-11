@@ -79,6 +79,7 @@ describe('Booking routes, auth protection, validation & error responses (unit)',
       createBookingAtomic: jest.fn(),
       cancelBookingAtomic: jest.fn(),
       findByUserId: jest.fn(),
+      findByIdWithEvent: jest.fn(),
     };
   });
 

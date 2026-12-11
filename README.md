@@ -261,9 +261,16 @@ Atomically books tickets for an upcoming event and selected ticket class inside 
 
 ### `GET /api/bookings/me` (Authenticated)
 
-Lists only the authenticated user's bookings (ordered by `bookedAt` descending), including each booking's associated event details without exposing any other user's data.
+Lists only the authenticated user's bookings (ordered by `bookedAt` descending), including each booking's associated event details and verifiable QR pass credentials (`qrPayload`, `qrCodeDataUrl` for confirmed bookings; `null` for cancelled bookings) without exposing any other user's data.
 
 - **Success (`200 OK`)**: `{ "success": true, "data": { "bookings": [ ... ] } }`.
+
+### `GET /api/bookings/:id/ticket` (Authenticated, Booking Owner Only)
+
+Returns the single downloadable pass payload for a confirmed booking, containing event metadata, primary event image URL (`primaryImageUrl`), ticket class & quantity, INR pricing/GST breakdown, and the matching HMAC-signed QR payload (`qrPayload`) + PNG QR code data URL (`qrCodeDataUrl`) with zero user PII. Multi-ticket bookings return one consolidated pass covering all seats (`tickets` count).
+
+- **Success (`200 OK`)**: `{ "success": true, "data": { "ticket": { "bookingId", "eventId", "eventCode", "eventName", "venue", "category", "eventStart", "googleMapsUrl", "bookedAt", "status", "ticketClassId", "ticketClassName", "tickets", "unitPrice", "baseAmount", "gstRate", "gstAmount", "totalPrice", "currency", "primaryImageUrl", "qrPayload", "qrCodeDataUrl" } } }`.
+- **Errors**: `401` (`20001`/`20002`/`20003`), `403` (`50006` `BOOKING_OWNERSHIP_REQUIRED`), `404` (`50001` `BOOKING_NOT_FOUND`), `409` (`50008` `TICKET_UNAVAILABLE_FOR_CANCELLED_BOOKING`), `422` (`10008` `VALIDATION_ERROR`).
 
 ### `POST /api/bookings/:id/cancel` (Authenticated, Booking Owner Only)
 

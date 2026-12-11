@@ -62,7 +62,13 @@ export function createApp(options: CreateAppOptions = {}): Express {
     })
   );
   app.use('/api/events', createEventBookingRouter(options.bookingController));
-  app.use('/api/bookings', createBookingRouter(options.bookingController));
+  app.use(
+    '/api/bookings',
+    createBookingRouter({
+      bookingController: options.bookingController,
+      imageStorageProvider,
+    })
+  );
 
   if (options.mountRoutes) {
     options.mountRoutes(app);
