@@ -382,7 +382,219 @@ and the commit is pushed to the remote repository.
 - [ ] Run tests, review changes, commit and push the frontend ticket
     download module.
 
-## 14. End-to-end verification and quality
+## 14. Event Description, Hype System and Booking Popularity Indicators
+
+### Backend
+
+- [ ] Add an optional description field to events.
+- [ ] Enforce a maximum description length of 500 characters.
+- [ ] Validate description length during event creation and update.
+- [ ] Implement an API endpoint to hype an event.
+- [ ] Allow each authenticated user to hype a particular event only once.
+- [ ] Prevent duplicate hype submissions from the same user.
+- [ ] Store event hype records with user and event references.
+- [ ] Add appropriate database constraints to enforce one hype per user per event.
+- [ ] Return the total hype count in event details API responses.
+- [ ] Add support for sorting events by most hyped.
+- [ ] Support the following hype ranking intervals:
+  - Last 24 hours.
+  - Last 3 days.
+  - Last 7 days.
+- [ ] Calculate hype rankings using hype records created within the selected interval.
+- [ ] Exclude hype records older than the selected interval from that ranking.
+- [ ] Ensure users cannot hype past events if that is not allowed by the event booking rules.
+- [ ] Calculate overall event booking percentage using all ticket classes combined.
+- [ ] Calculate total booked tickets across all ticket classes.
+- [ ] Calculate total ticket capacity across all ticket classes.
+- [ ] Use the formula: `(Total booked tickets / Total ticket capacity) * 100`.
+- [ ] Return the overall booking percentage in event details API responses.
+- [ ] Ensure the booking percentage is updated correctly after booking and cancellation.
+- [ ] Add tests for description validation and the 500-character limit.
+- [ ] Add tests for duplicate hype prevention.
+- [ ] Add tests for hype ranking across all three intervals.
+- [ ] Add tests for overall booking percentage across multiple ticket classes.
+- [ ] Add tests to verify booking percentage changes after booking and cancellation.
+- [ ] Run tests, review changes, commit and push the backend module.
+
+### Frontend
+
+- [ ] Add an optional description field to the admin event creation form.
+- [ ] Add description editing to the event update form.
+- [ ] Display a character counter (0/500) while entering the description.
+- [ ] Display the event description on the event details/booking card.
+- [ ] Add a Hype button to event cards/details.
+- [ ] Display the total hype count alongside the Hype button.
+- [ ] Allow users to hype an event only once.
+- [ ] Change the Hype button state after successful submission (e.g. "Hyp​ed").
+- [ ] Disable the Hype button after the user has hyped the event.
+- [ ] Show an appropriate message if the user tries to hype an event again.
+- [ ] An user can only see own past hyped events
+- [ ] Prevent an user to fetch another user hyped events
+- [ ] Add a "Most Hyped" sorting/filter option to the event listing.
+- [ ] Allow users to select the hype ranking interval:
+  - Last 24 hours.
+  - Last 3 days.
+  - Last 7 days.
+- [ ] Display events according to the selected hype interval.
+- [ ] Display the overall booking percentage on event cards/details.
+- [ ] Update the booking button appearance based on overall booking percentage across all ticket classes.
+- [ ] When booking reaches 50% capacity:
+  - Show message: **"Half the tickets are already booked!"**
+  - Change the booking button color to **Amber/Orange**.
+- [ ] When booking reaches 90% capacity:
+  - Show message: **"Almost sold out! Book now."**
+  - Change the booking button color to **Red**.
+- [ ] Keep the normal booking button appearance when booking is below 50%.
+- [ ] Ensure the 90% state takes priority over the 50% state.
+- [ ] Ensure the booking percentage and button state update after booking or cancellation.
+- [ ] Display the booking percentage consistently regardless of the selected ticket class.
+- [ ] Test description input and character counter.
+- [ ] Test hype button states and duplicate submission handling.
+- [ ] Test Most Hyped filtering and all three time intervals.
+- [ ] Test booking percentage display across multiple ticket classes.
+- [ ] Test the 50% and 90% booking indicators and their colors.
+- [ ] Run tests, review changes, commit and push the frontend module.
+
+## 15. Event Staff, Ticket Check-In, Feedback and Customer Support
+
+### Backend
+
+#### 1. Event Staff Role and Authorization
+
+- [ ] Introduce a new user role: `event_staff`.
+- [ ] Allow admins to create and manage Event Staff accounts.
+- [ ] Associate Event Staff accounts with the events they are authorized to manage.
+- [ ] Restrict Event Staff access to assigned events only.
+- [ ] Prevent Event Staff from accessing admin-only functionality.
+- [ ] Prevent Event Staff from booking tickets or managing event details.
+- [ ] Implement role-based authorization for Event Staff APIs.
+- [ ] Add tests for Event Staff permissions and access restrictions.
+
+#### 2. QR Code Scanning and Ticket Check-In
+
+- [ ] Implement an authenticated API to verify a ticket using its QR code.
+- [ ] Validate the QR payload and retrieve the associated booking.
+- [ ] Verify that the booking exists and is confirmed.
+- [ ] Verify that the ticket belongs to the event assigned to the Event Staff member.
+- [ ] Prevent check-in for cancelled bookings.
+- [ ] Prevent duplicate check-ins.
+- [ ] Introduce a ticket check-in status (e.g. `not_checked_in`, `checked_in`).
+- [ ] Store check-in timestamp and the Event Staff member who performed the check-in.
+- [ ] Ensure check-in updates are atomic to prevent concurrent duplicate check-ins.
+- [ ] Return appropriate responses for invalid, cancelled, already checked-in and valid tickets.
+- [ ] Add tests for QR verification and all check-in scenarios.
+
+#### 3. Attendee Feedback
+
+- [ ] Allow users to submit feedback only after their booking has been checked in.
+- [ ] Allow one feedback submission per booking.
+- [ ] Add a 5-star rating field (1–5).
+- [ ] Add an optional feedback note with a maximum length of 100 characters.
+- [ ] Validate rating and note length on the backend.
+- [ ] Associate feedback with the user, booking and event.
+- [ ] Allow users to view only their own feedback.
+- [ ] Allow users to view their feedback history.
+- [ ] Allow admins to view feedback for all events.
+- [ ] Provide event-wise feedback listing for admins.
+- [ ] Calculate and return the average star rating for each event.
+- [ ] Return the total number of feedback submissions alongside the average rating.
+- [ ] Prevent users from viewing other users' feedback.
+- [ ] Add tests for feedback eligibility, duplicate submissions, rating validation and access control.
+- [ ] Add tests for average rating calculation.
+
+#### 4. Customer Support
+
+- [ ] Implement a customer support request/ticket system.
+- [ ] Allow authenticated normal users to create support requests.
+- [ ] Add a compulsory title field with a maximum length of 50 characters.
+- [ ] Add a compulsory description field with a maximum length of 500 characters.
+- [ ] Allow an optional document attachment.
+- [ ] Restrict attachments to one document per support request.
+- [ ] Enforce a maximum attachment size of 10 MB.
+- [ ] Validate supported document formats and reject unsupported files.
+- [ ] Store attachment references securely.
+- [ ] Associate each support request with its submitting user.
+- [ ] Add a support request status (e.g. `open`, `in_progress`, `resolved`).
+- [ ] Allow users to view only their own support requests.
+- [ ] Allow admins to view all support requests.
+- [ ] Allow admins to update support request status.
+- [ ] Ensure users cannot access another user's support request or attachment.
+- [ ] Add tests for required fields, character limits and attachment validation.
+- [ ] Add tests for support request ownership and admin access.
+
+### Frontend
+
+#### 1. Event Staff Interface
+
+- [ ] Add Event Staff login and role-based navigation.
+- [ ] Display only events assigned to the logged-in Event Staff member.
+- [ ] Add a QR code scanner interface.
+- [ ] Request camera permission before scanning.
+- [ ] Scan ticket QR codes using the device camera.
+- [ ] Send scanned QR data to the ticket verification API.
+- [ ] Display attendee/event booking details after successful verification.
+- [ ] Add a Check In action for valid tickets.
+- [ ] Display a success message after successful check-in.
+- [ ] Display appropriate messages for invalid, cancelled and already checked-in tickets.
+- [ ] Prevent repeated check-in actions after success.
+- [ ] Handle camera permission denial and scanning errors.
+- [ ] Test QR scanning and check-in workflows.
+
+#### 2. User Feedback Interface
+
+- [ ] Add a feedback section to My Bookings.
+- [ ] Show the feedback option only for eligible checked-in bookings.
+- [ ] Add an interactive 5-star rating selector.
+- [ ] Add an optional feedback note field.
+- [ ] Display a character counter (0/100).
+- [ ] Submit feedback to the backend.
+- [ ] Prevent multiple feedback submissions for the same booking.
+- [ ] Display submitted feedback in the user's booking/feedback history.
+- [ ] Ensure users can see only their own feedback.
+- [ ] Display appropriate success and validation messages.
+- [ ] Test feedback submission and visibility.
+
+#### 3. Admin Feedback Dashboard
+
+- [ ] Add a feedback section to the admin dashboard.
+- [ ] Display feedback for all events.
+- [ ] Display event-wise average star ratings.
+- [ ] Display the total number of feedback submissions.
+- [ ] Display individual ratings and feedback notes.
+- [ ] Display relevant event and booking information.
+- [ ] Allow admins to filter feedback by event.
+- [ ] Test feedback dashboard data and filtering.
+
+#### 4. Customer Support Interface
+
+- [ ] Add a Customer Support section for normal users.
+- [ ] Add a support request submission form.
+- [ ] Add a required title input with a 50-character limit.
+- [ ] Add a required description input with a 500-character limit.
+- [ ] Display character counters for both fields.
+- [ ] Add an optional document upload control.
+- [ ] Display the selected document name and size.
+- [ ] Validate the 10 MB attachment limit before submission.
+- [ ] Allow users to submit support requests.
+- [ ] Add a My Support Requests page.
+- [ ] Display the user's submitted requests and their current statuses.
+- [ ] Allow users to view their own request details.
+
+#### 5. Admin Customer Support Interface
+
+- [ ] Add a Customer Support section to the admin dashboard.
+- [ ] Display all submitted support requests.
+- [ ] Display request title, description, submitting user and submission date.
+- [ ] Allow admins to view/download attached documents.
+- [ ] Allow admins to update request status.
+- [ ] Display support request status clearly.
+- [ ] Test support request listing, status updates and attachment access.
+
+#### 6. Final Testing and Integration
+
+- [ ] Run tests, review changes, commit and push the frontend module.
+
+## 16. End-to-end verification and quality
 
 -   [ ] Verify registration and login flow.
 -   [ ] Verify user and admin permissions.
@@ -401,7 +613,7 @@ and the commit is pushed to the remote repository.
 -   [ ] Generate a test report from actual test output.
 -   [ ] Commit and push final quality fixes.
 
-## 15. Documentation and submission
+## 17. Documentation and submission
 
 -   [ ] Write project overview and feature list in README.
 -   [ ] Document prerequisites and environment variables.
