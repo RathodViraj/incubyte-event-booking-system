@@ -121,11 +121,15 @@ export function AdminPage() {
     [events]
   );
 
-  const handleAddSeats = async (eventId: string, seats: number) => {
+  const handleAddSeats = async (
+    eventId: string,
+    seats: number,
+    ticketClassId?: string
+  ) => {
     setBusyEventId(eventId);
     setFeedback(null);
     try {
-      const updated = await eventsApi.addSeats(eventId, seats);
+      const updated = await eventsApi.addSeats(eventId, seats, ticketClassId);
       setEvents((prev) =>
         prev.map((item) => (item.id === eventId ? updated : item))
       );

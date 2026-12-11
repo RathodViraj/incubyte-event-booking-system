@@ -1,4 +1,4 @@
-import { useEffect, useState, type FormEvent } from 'react';
+import { useEffect, useMemo, useState, type FormEvent } from 'react';
 import { Link } from 'react-router-dom';
 import { bookingsApi } from '../../../api/bookingsApi';
 import { ApiClientError } from '../../../api/client';
@@ -10,6 +10,7 @@ import {
   formatEventDateTime,
   formatTimestamp,
 } from '../../../utils/formatters';
+import { calculateInrPricing } from '../../../utils/pricing';
 import {
   MAX_TICKETS_PER_BOOKING,
   MIN_TICKETS_PER_BOOKING,
@@ -22,11 +23,46 @@ interface BookingCheckoutModalProps {
   onClose: () => void;
 }
 
+interface SelectableClass {
+  id: string;
+  isPersistedClass: boolean;
+  name: string;
+  price: number;
+  availableSeats: number;
+}
+
 export function BookingCheckoutModal({
   event,
   onBooked,
   onClose,
 }: BookingCheckoutModalProps) {
+  const selectableClasses = useMemo<SelectableClass[]>(() => {
+    if (event.ticketClasses && event.ticketClasses.length > 0) {
+      return event.ticketClasses.map((tc) => ({
+        id: tc.id,
+        isPersistedClass: true,
+        name: tc.name,
+        price: tc.price,
+        availableSeats: tc.availableSeats,
+      }));
+    }
+    return [
+      {
+        id: '__general__',
+        isPersistedClass: false,
+        name: 'General',
+        price: event.ticketPrice,
+        availableSeats: event.availableSeats,
+      },
+    ];
+  }, [event]);
+
+  const defaultClass =
+    selectableClasses.find((c) => c.availableSeats > 0) ?? selectableClasses[0];
+
+  const [selectedClassId, setSelectedClassId] = useState<string>(
+    defaultClass.id
+  );
   const [ticketInput, setTicketInput] = useState('1');
   const [validationError, setValidationError] = useState<string | null>(null);
   const [serverError, setServerError] = useState<string | null>(null);
@@ -34,6 +70,9 @@ export function BookingCheckoutModal({
   const [confirmedBooking, setConfirmedBooking] = useState<Booking | null>(
     null
   );
+
+  const selectedClass =
+    selectableClasses.find((c) => c.id === selectedClassId) ?? defaultClass;
 
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
@@ -47,7 +86,7 @@ export function BookingCheckoutModal({
 
   const maxAllowed = Math.min(
     MAX_TICKETS_PER_BOOKING,
-    Math.max(1, event.availableSeats)
+    Math.max(1, selectedClass.availableSeats)
   );
   const numericQty = Number(ticketInput);
   const validDisplayQty =
@@ -56,7 +95,12 @@ export function BookingCheckoutModal({
     numericQty >= 1
       ? numericQty
       : 0;
-  const estimatedTotal = validDisplayQty * event.ticketPrice;
+  const gstRate = event.gstRate ?? 0;
+  const pricing = calculateInrPricing({
+    unitPrice: selectedClass.price,
+    tickets: validDisplayQty,
+    gstRate,
+  });
   const { date, time } = formatEventDateTime(event.eventStart);
 
   const adjustQty = (delta: number) => {
@@ -70,13 +114,24 @@ export function BookingCheckoutModal({
     setServerError(null);
   };
 
+  const handleSelectClass = (cls: SelectableClass) => {
+    setSelectedClassId(cls.id);
+    setValidationError(null);
+    setServerError(null);
+    if (validDisplayQty > cls.availableSeats && cls.availableSeats > 0) {
+      setTicketInput(
+        String(Math.min(MAX_TICKETS_PER_BOOKING, cls.availableSeats))
+      );
+    }
+  };
+
   const handleSubmit = async (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
     if (isSubmitting) return;
 
     const validation = validateTicketQuantity(
       ticketInput,
-      event.availableSeats
+      selectedClass.availableSeats
     );
     setValidationError(validation);
     setServerError(null);
@@ -87,7 +142,11 @@ export function BookingCheckoutModal({
     const tickets = Number(ticketInput);
     setIsSubmitting(true);
     try {
-      const booking = await bookingsApi.bookTickets(event.id, tickets);
+      const booking = await bookingsApi.bookTickets(
+        event.id,
+        tickets,
+        selectedClass.isPersistedClass ? selectedClass.id : undefined
+      );
       setConfirmedBooking(booking);
       onBooked(booking);
     } catch (error) {
@@ -103,14 +162,20 @@ export function BookingCheckoutModal({
     }
   };
 
+  const confirmedBase =
+    confirmedBooking?.baseAmount ??
+    (confirmedBooking ? confirmedBooking.totalPrice : 0);
+  const confirmedGstRate = confirmedBooking?.gstRate ?? 0;
+  const confirmedGstAmount = confirmedBooking?.gstAmount ?? 0;
+
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4 backdrop-blur-xs"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4 backdrop-blur-xs overflow-y-auto"
       role="dialog"
       aria-modal="true"
       aria-labelledby="booking-modal-title"
     >
-      <div className="relative w-full max-w-lg rounded-3xl border border-[var(--border-strong)] bg-[var(--surface-elevated)] p-6 sm:p-8 shadow-2xl">
+      <div className="relative my-6 w-full max-w-lg rounded-3xl border border-[var(--border-strong)] bg-[var(--surface-elevated)] p-6 sm:p-8 shadow-2xl">
         <button
           type="button"
           onClick={onClose}
@@ -140,7 +205,7 @@ export function BookingCheckoutModal({
               </p>
             </div>
 
-            <div className="rounded-2xl border border-dashed border-[var(--border-strong)] bg-[var(--surface-canvas)] p-5 space-y-3">
+            <div className="rounded-2xl border border-dashed border-[var(--border-strong)] bg-[var(--surface-canvas)] p-5 space-y-2.5">
               <div className="flex items-center justify-between text-xs">
                 <span className="font-mono uppercase tracking-wider text-[var(--ink-subtle)]">
                   Booking ID
@@ -149,6 +214,16 @@ export function BookingCheckoutModal({
                   {confirmedBooking.id}
                 </span>
               </div>
+              {confirmedBooking.ticketClassName && (
+                <div className="flex items-center justify-between text-xs">
+                  <span className="font-mono uppercase tracking-wider text-[var(--ink-subtle)]">
+                    Ticket Class
+                  </span>
+                  <span className="font-mono font-semibold text-[var(--ink-primary)]">
+                    {confirmedBooking.ticketClassName}
+                  </span>
+                </div>
+              )}
               <div className="flex items-center justify-between text-xs">
                 <span className="font-mono uppercase tracking-wider text-[var(--ink-subtle)]">
                   Tickets Reserved
@@ -159,7 +234,23 @@ export function BookingCheckoutModal({
               </div>
               <div className="flex items-center justify-between text-xs">
                 <span className="font-mono uppercase tracking-wider text-[var(--ink-subtle)]">
-                  Total Paid
+                  Base Amount
+                </span>
+                <span className="font-mono text-[var(--ink-primary)]">
+                  {formatCurrency(confirmedBase)}
+                </span>
+              </div>
+              <div className="flex items-center justify-between text-xs">
+                <span className="font-mono uppercase tracking-wider text-[var(--ink-subtle)]">
+                  GST ({confirmedGstRate}%)
+                </span>
+                <span className="font-mono text-[var(--ink-primary)]">
+                  {formatCurrency(confirmedGstAmount)}
+                </span>
+              </div>
+              <div className="flex items-center justify-between border-t border-[var(--border-hairline)] pt-2 text-xs">
+                <span className="font-mono uppercase tracking-wider text-[var(--ink-subtle)]">
+                  Total Paid (INR)
                 </span>
                 <span className="font-mono text-base font-bold text-[var(--accent)]">
                   {formatCurrency(confirmedBooking.totalPrice)}
@@ -188,7 +279,7 @@ export function BookingCheckoutModal({
             </div>
           </div>
         ) : (
-          <form onSubmit={handleSubmit} noValidate className="space-y-5">
+          <form onSubmit={handleSubmit} noValidate className="space-y-4">
             <div>
               <span className="font-mono text-[11px] font-semibold uppercase tracking-[0.18em] text-[var(--accent)]">
                 {event.eventCode} · {event.category}
@@ -214,6 +305,52 @@ export function BookingCheckoutModal({
               </div>
             )}
 
+            {/* Ticket Class Selector */}
+            <div className="space-y-2">
+              <p className="font-mono text-[10px] font-semibold uppercase tracking-[0.16em] text-[var(--ink-muted)]">
+                Select Ticket Class
+              </p>
+              <div
+                role="radiogroup"
+                aria-label="Ticket Class"
+                className="grid gap-2 sm:grid-cols-2"
+              >
+                {selectableClasses.map((cls) => {
+                  const isSelected = cls.id === selectedClass.id;
+                  const classSoldOut = cls.availableSeats <= 0;
+                  return (
+                    <button
+                      key={cls.id}
+                      type="button"
+                      role="radio"
+                      aria-checked={isSelected}
+                      disabled={isSubmitting || classSoldOut}
+                      onClick={() => handleSelectClass(cls)}
+                      className={`rounded-xl border p-3 text-left transition-colors cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed ${
+                        isSelected
+                          ? 'border-[var(--accent)] bg-[var(--accent-soft)]'
+                          : 'border-[var(--border-hairline)] bg-[var(--surface-canvas)] hover:border-[var(--border-strong)]'
+                      }`}
+                    >
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="text-sm font-bold text-[var(--ink-primary)]">
+                          {cls.name}
+                        </span>
+                        <span className="font-mono text-sm font-bold text-[var(--accent)]">
+                          {formatCurrency(cls.price)}
+                        </span>
+                      </div>
+                      <p className="mt-1 font-mono text-[11px] text-[var(--ink-muted)]">
+                        {classSoldOut
+                          ? 'Sold out'
+                          : `${cls.availableSeats} seats left`}
+                      </p>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+
             <div className="rounded-2xl border border-[var(--border-hairline)] bg-[var(--surface-canvas)] p-4">
               <div className="flex flex-wrap items-center justify-between gap-4">
                 <div>
@@ -224,8 +361,8 @@ export function BookingCheckoutModal({
                     Ticket Quantity
                   </label>
                   <p className="mt-0.5 text-xs text-[var(--ink-subtle)]">
-                    {event.availableSeats} seats available · max{' '}
-                    {MAX_TICKETS_PER_BOOKING} per booking
+                    {selectedClass.name} · {selectedClass.availableSeats} seats
+                    available · max {MAX_TICKETS_PER_BOOKING}
                   </p>
                 </div>
 
@@ -275,18 +412,31 @@ export function BookingCheckoutModal({
               )}
             </div>
 
-            <div className="flex items-center justify-between rounded-xl border border-dashed border-[var(--border-strong)] px-4 py-3">
-              <div>
-                <p className="font-mono text-[10px] uppercase tracking-[0.16em] text-[var(--ink-subtle)]">
-                  Price Calculation
-                </p>
-                <p className="mt-0.5 font-mono text-xs text-[var(--ink-muted)]">
-                  {validDisplayQty} × {formatCurrency(event.ticketPrice)}
-                </p>
+            {/* INR + GST Pricing Breakdown */}
+            <div className="rounded-xl border border-dashed border-[var(--border-strong)] px-4 py-3 space-y-1.5">
+              <div className="flex items-center justify-between text-xs text-[var(--ink-muted)]">
+                <span className="font-mono">
+                  Base ({selectedClass.name}: {validDisplayQty} ×{' '}
+                  {formatCurrency(selectedClass.price)})
+                </span>
+                <span className="font-mono font-semibold text-[var(--ink-primary)]">
+                  {formatCurrency(pricing.baseAmount)}
+                </span>
               </div>
-              <p className="font-mono text-2xl font-bold text-[var(--ink-primary)]">
-                {formatCurrency(estimatedTotal)}
-              </p>
+              <div className="flex items-center justify-between text-xs text-[var(--ink-muted)]">
+                <span className="font-mono">GST ({pricing.gstRate}%)</span>
+                <span className="font-mono font-semibold text-[var(--ink-primary)]">
+                  {formatCurrency(pricing.gstAmount)}
+                </span>
+              </div>
+              <div className="flex items-center justify-between border-t border-[var(--border-hairline)] pt-2">
+                <span className="font-mono text-[11px] font-semibold uppercase tracking-[0.14em] text-[var(--ink-subtle)]">
+                  Total Payable (INR)
+                </span>
+                <span className="font-mono text-2xl font-bold text-[var(--ink-primary)]">
+                  {formatCurrency(pricing.totalPrice)}
+                </span>
+              </div>
             </div>
 
             <div className="flex flex-wrap items-center justify-end gap-3">

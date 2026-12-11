@@ -8,7 +8,7 @@ describe('adminEventValidation', () => {
   const futureLocalInput = '2027-07-15T18:30';
   const fixedNowMs = Date.parse('2026-12-11T12:00:00.000Z');
 
-  it('accepts valid admin event fields', () => {
+  it('accepts valid admin event fields including ticketClasses, gstRate, and optional googleMapsUrl', () => {
     expect(
       validateAdminEventForm(
         {
@@ -17,15 +17,19 @@ describe('adminEventValidation', () => {
           venue: 'Foundry Hall',
           category: 'conference',
           eventStart: futureLocalInput,
-          ticketPrice: '99.50',
-          availableSeats: '120',
+          googleMapsUrl: 'https://maps.google.com/?q=Foundry+Hall',
+          gstRate: '18',
+          ticketClasses: [
+            { name: 'Standard', price: '499.50', availableSeats: '100' },
+            { name: 'VIP', price: '1499', availableSeats: '20' },
+          ],
         },
         fixedNowMs
       )
     ).toEqual({});
   });
 
-  it('rejects missing required fields, past dates, negative prices, and fractional/negative seats', () => {
+  it('rejects missing required fields, past dates, invalid googleMapsUrl, out-of-range gstRate, and invalid ticketClasses', () => {
     const errors = validateAdminEventForm(
       {
         eventCode: '  ',
@@ -33,8 +37,12 @@ describe('adminEventValidation', () => {
         venue: '',
         category: '',
         eventStart: '2026-12-01T10:00',
-        ticketPrice: '-5',
-        availableSeats: '12.5',
+        googleMapsUrl: 'https://evil.example.com/maps',
+        gstRate: '120',
+        ticketClasses: [
+          { name: 'VIP', price: '-5', availableSeats: '12.5' },
+          { name: 'vip', price: '100', availableSeats: '10' },
+        ],
       },
       fixedNowMs
     );
@@ -44,8 +52,48 @@ describe('adminEventValidation', () => {
     expect(errors.venue).toMatch(/required/i);
     expect(errors.category).toMatch(/required/i);
     expect(errors.eventStart).toMatch(/future/i);
-    expect(errors.ticketPrice).toMatch(/cannot be negative/i);
-    expect(errors.availableSeats).toMatch(/whole number/i);
+    expect(errors.googleMapsUrl).toMatch(/google maps/i);
+    expect(errors.gstRate).toMatch(/0 and 100/i);
+    expect(errors.ticketClasses?.[0]?.price).toMatch(/cannot be negative/i);
+    expect(errors.ticketClasses?.[0]?.availableSeats).toMatch(/whole number/i);
+    expect(errors.ticketClasses?.[1]?.name).toMatch(/unique/i);
+  });
+
+  it('validates minimum 1 and maximum 10 ticket classes per event', () => {
+    const zeroResult = validateAdminEventForm(
+      {
+        eventCode: 'CONF-2027',
+        name: 'Systems Summit',
+        venue: 'Foundry Hall',
+        category: 'conference',
+        eventStart: futureLocalInput,
+        googleMapsUrl: '',
+        gstRate: '0',
+        ticketClasses: [],
+      },
+      fixedNowMs
+    );
+    expect(zeroResult.ticketClassesError).toMatch(/at least 1/i);
+
+    const elevenClasses = Array.from({ length: 11 }, (_, idx) => ({
+      name: `Tier ${idx + 1}`,
+      price: '100',
+      availableSeats: '10',
+    }));
+    const elevenResult = validateAdminEventForm(
+      {
+        eventCode: 'CONF-2027',
+        name: 'Systems Summit',
+        venue: 'Foundry Hall',
+        category: 'conference',
+        eventStart: futureLocalInput,
+        googleMapsUrl: '',
+        gstRate: '18',
+        ticketClasses: elevenClasses,
+      },
+      fixedNowMs
+    );
+    expect(elevenResult.ticketClassesError).toMatch(/at most 10/i);
   });
 
   it('validates add-seats count as a positive whole integer', () => {

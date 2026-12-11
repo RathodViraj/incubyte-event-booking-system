@@ -109,12 +109,16 @@ export const eventsApi = {
     });
   },
 
-  async addSeats(eventId: string, seats: number): Promise<EventItem> {
+  async addSeats(
+    eventId: string,
+    seats: number,
+    ticketClassId?: string
+  ): Promise<EventItem> {
     const data = await apiRequest<EventResponseData>(
       `/events/${eventId}/add-seats`,
       {
         method: 'POST',
-        body: { seats },
+        body: ticketClassId ? { seats, ticketClassId } : { seats },
       }
     );
     return data.event;

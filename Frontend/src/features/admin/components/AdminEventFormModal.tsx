@@ -5,10 +5,13 @@ import { Button } from '../../../components/Button';
 import { CloseIcon } from '../../../components/Icons';
 import type { EventItem } from '../../../types/api';
 import {
+  MAX_TICKET_CLASSES,
+  MIN_TICKET_CLASSES,
   toLocalDateTimeInputValue,
   validateAdminEventForm,
   type AdminEventFormErrors,
   type AdminEventFormValues,
+  type AdminTicketClassFormValues,
 } from '../adminEventValidation';
 
 interface AdminEventFormModalProps {
@@ -26,10 +29,27 @@ function getInitialValues(initialEvent?: EventItem): AdminEventFormValues {
       venue: '',
       category: '',
       eventStart: '',
-      ticketPrice: '',
-      availableSeats: '',
+      googleMapsUrl: '',
+      gstRate: '0',
+      ticketClasses: [{ name: 'General', price: '', availableSeats: '' }],
     };
   }
+
+  const classes: AdminTicketClassFormValues[] =
+    initialEvent.ticketClasses && initialEvent.ticketClasses.length > 0
+      ? initialEvent.ticketClasses.map((tc) => ({
+          id: tc.id,
+          name: tc.name,
+          price: String(tc.price),
+          availableSeats: String(tc.availableSeats),
+        }))
+      : [
+          {
+            name: 'General',
+            price: String(initialEvent.ticketPrice),
+            availableSeats: String(initialEvent.availableSeats),
+          },
+        ];
 
   return {
     eventCode: initialEvent.eventCode,
@@ -37,8 +57,9 @@ function getInitialValues(initialEvent?: EventItem): AdminEventFormValues {
     venue: initialEvent.venue,
     category: initialEvent.category,
     eventStart: toLocalDateTimeInputValue(initialEvent.eventStart),
-    ticketPrice: String(initialEvent.ticketPrice),
-    availableSeats: String(initialEvent.availableSeats),
+    googleMapsUrl: initialEvent.googleMapsUrl ?? '',
+    gstRate: String(initialEvent.gstRate ?? 0),
+    ticketClasses: classes,
   };
 }
 
@@ -66,11 +87,68 @@ export function AdminEventFormModal({
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, [isSubmitting, onClose]);
 
-  const updateField = (field: keyof AdminEventFormValues, val: string) => {
+  const updateField = (
+    field: Exclude<keyof AdminEventFormValues, 'ticketClasses'>,
+    val: string
+  ) => {
     setValues((prev) => ({ ...prev, [field]: val }));
     if (errors[field]) {
       setErrors((prev) => ({ ...prev, [field]: undefined }));
     }
+  };
+
+  const updateTicketClassField = (
+    index: number,
+    field: 'name' | 'price' | 'availableSeats',
+    val: string
+  ) => {
+    setValues((prev) => ({
+      ...prev,
+      ticketClasses: prev.ticketClasses.map((tc, idx) =>
+        idx === index ? { ...tc, [field]: val } : tc
+      ),
+    }));
+    if (errors.ticketClasses?.[index]?.[field] || errors.ticketClassesError) {
+      setErrors((prev) => {
+        const nextClassErrors = { ...(prev.ticketClasses ?? {}) };
+        if (nextClassErrors[index]) {
+          nextClassErrors[index] = {
+            ...nextClassErrors[index],
+            [field]: undefined,
+          };
+        }
+        return {
+          ...prev,
+          ticketClassesError: undefined,
+          ticketClasses: nextClassErrors,
+        };
+      });
+    }
+  };
+
+  const handleAddTicketClass = () => {
+    if (values.ticketClasses.length >= MAX_TICKET_CLASSES) return;
+    setValues((prev) => ({
+      ...prev,
+      ticketClasses: [
+        ...prev.ticketClasses,
+        { name: '', price: '', availableSeats: '' },
+      ],
+    }));
+    setErrors((prev) => ({ ...prev, ticketClassesError: undefined }));
+  };
+
+  const handleRemoveTicketClass = (index: number) => {
+    if (values.ticketClasses.length <= MIN_TICKET_CLASSES) return;
+    setValues((prev) => ({
+      ...prev,
+      ticketClasses: prev.ticketClasses.filter((_, idx) => idx !== index),
+    }));
+    setErrors((prev) => ({
+      ...prev,
+      ticketClassesError: undefined,
+      ticketClasses: undefined,
+    }));
   };
 
   const handleSubmit = async (e: FormEvent<HTMLFormElement>) => {
@@ -86,14 +164,25 @@ export function AdminEventFormModal({
       return;
     }
 
+    const trimmedMapUrl = values.googleMapsUrl.trim();
+    const gstRate = values.gstRate.trim() ? Number(values.gstRate.trim()) : 0;
+
+    const ticketClasses = values.ticketClasses.map((tc) => ({
+      ...(tc.id ? { id: tc.id } : {}),
+      name: tc.name.trim(),
+      price: Number(tc.price),
+      availableSeats: Number(tc.availableSeats),
+    }));
+
     const payload = {
       eventCode: values.eventCode.trim(),
       name: values.name.trim(),
       venue: values.venue.trim(),
       category: values.category.trim(),
       eventStart: new Date(values.eventStart).toISOString(),
-      ticketPrice: Number(values.ticketPrice),
-      availableSeats: Number(values.availableSeats),
+      googleMapsUrl: trimmedMapUrl || null,
+      gstRate,
+      ticketClasses,
     };
 
     setIsSubmitting(true);
@@ -124,7 +213,7 @@ export function AdminEventFormModal({
       aria-modal="true"
       aria-labelledby="admin-event-modal-title"
     >
-      <div className="relative my-8 w-full max-w-xl rounded-3xl border border-[var(--border-strong)] bg-[var(--surface-elevated)] p-6 sm:p-8 shadow-2xl">
+      <div className="relative my-8 w-full max-w-2xl rounded-3xl border border-[var(--border-strong)] bg-[var(--surface-elevated)] p-6 sm:p-8 shadow-2xl max-h-[90vh] overflow-y-auto">
         <button
           type="button"
           onClick={onClose}
@@ -275,53 +364,203 @@ export function AdminEventFormModal({
             </div>
           </div>
 
-          <div className="grid gap-4 sm:grid-cols-2">
-            <div>
+          <div className="grid gap-4 sm:grid-cols-3">
+            <div className="sm:col-span-2">
               <label
-                htmlFor="admin-event-price"
+                htmlFor="admin-event-maps-url"
                 className="block font-mono text-[10px] font-semibold uppercase tracking-[0.16em] text-[var(--ink-muted)]"
               >
-                Ticket Price ($)
+                Google Maps URL (Optional)
               </label>
               <input
-                id="admin-event-price"
-                type="number"
-                min="0"
-                step="0.01"
-                value={values.ticketPrice}
-                onChange={(e) => updateField('ticketPrice', e.target.value)}
-                placeholder="75.00"
+                id="admin-event-maps-url"
+                type="url"
+                value={values.googleMapsUrl}
+                onChange={(e) => updateField('googleMapsUrl', e.target.value)}
+                placeholder="https://maps.google.com/?q=Bengaluru"
                 className="mt-1.5 w-full rounded-xl border border-[var(--border-strong)] bg-[var(--surface-canvas)] px-3.5 py-2.5 text-sm text-[var(--ink-primary)] focus:border-[var(--accent)] focus:outline-none"
               />
-              {errors.ticketPrice && (
+              {errors.googleMapsUrl && (
                 <p className="mt-1 text-xs text-rose-600 dark:text-rose-400">
-                  {errors.ticketPrice}
+                  {errors.googleMapsUrl}
                 </p>
               )}
             </div>
 
             <div>
               <label
-                htmlFor="admin-event-seats"
+                htmlFor="admin-event-gst"
                 className="block font-mono text-[10px] font-semibold uppercase tracking-[0.16em] text-[var(--ink-muted)]"
               >
-                Available Seats
+                GST Rate (%)
               </label>
               <input
-                id="admin-event-seats"
+                id="admin-event-gst"
                 type="number"
                 min="0"
-                step="1"
-                value={values.availableSeats}
-                onChange={(e) => updateField('availableSeats', e.target.value)}
-                placeholder="100"
+                max="100"
+                step="0.01"
+                value={values.gstRate}
+                onChange={(e) => updateField('gstRate', e.target.value)}
+                placeholder="18"
                 className="mt-1.5 w-full rounded-xl border border-[var(--border-strong)] bg-[var(--surface-canvas)] px-3.5 py-2.5 text-sm text-[var(--ink-primary)] focus:border-[var(--accent)] focus:outline-none"
               />
-              {errors.availableSeats && (
+              {errors.gstRate && (
                 <p className="mt-1 text-xs text-rose-600 dark:text-rose-400">
-                  {errors.availableSeats}
+                  {errors.gstRate}
                 </p>
               )}
+            </div>
+          </div>
+
+          {/* Ticket Classes (1 to 10) */}
+          <div className="rounded-2xl border border-[var(--border-hairline)] bg-[var(--surface-canvas)] p-4 space-y-3">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <p className="font-mono text-[10px] font-semibold uppercase tracking-[0.16em] text-[var(--ink-muted)]">
+                  Ticket Classes (INR · {values.ticketClasses.length}/
+                  {MAX_TICKET_CLASSES})
+                </p>
+                <p className="text-xs text-[var(--ink-subtle)]">
+                  Configure 1 to 10 ticket tiers with independent INR pricing
+                  and seats.
+                </p>
+              </div>
+              <Button
+                type="button"
+                variant="secondary"
+                disabled={
+                  isSubmitting ||
+                  values.ticketClasses.length >= MAX_TICKET_CLASSES
+                }
+                onClick={handleAddTicketClass}
+                className="px-3 py-1.5 text-xs"
+              >
+                + Add Ticket Class
+              </Button>
+            </div>
+
+            {errors.ticketClassesError && (
+              <p className="text-xs font-medium text-rose-600 dark:text-rose-400">
+                {errors.ticketClassesError}
+              </p>
+            )}
+
+            <div className="space-y-3">
+              {values.ticketClasses.map((tc, index) => {
+                const rowErr = errors.ticketClasses?.[index];
+                return (
+                  <div
+                    key={tc.id ?? `new-${index}`}
+                    className="rounded-xl border border-[var(--border-hairline)] bg-[var(--surface-elevated)] p-3"
+                  >
+                    <div className="grid gap-3 sm:grid-cols-12 items-start">
+                      <div className="sm:col-span-5">
+                        <label
+                          htmlFor={`ticket-class-name-${index}`}
+                          className="block font-mono text-[10px] uppercase tracking-[0.14em] text-[var(--ink-subtle)]"
+                        >
+                          Class Name
+                        </label>
+                        <input
+                          id={`ticket-class-name-${index}`}
+                          type="text"
+                          value={tc.name}
+                          onChange={(e) =>
+                            updateTicketClassField(
+                              index,
+                              'name',
+                              e.target.value
+                            )
+                          }
+                          placeholder="VIP, Gold, General..."
+                          className="mt-1 w-full rounded-lg border border-[var(--border-strong)] bg-[var(--surface-canvas)] px-3 py-2 text-sm text-[var(--ink-primary)] focus:border-[var(--accent)] focus:outline-none"
+                        />
+                        {rowErr?.name && (
+                          <p className="mt-1 text-xs text-rose-600 dark:text-rose-400">
+                            {rowErr.name}
+                          </p>
+                        )}
+                      </div>
+
+                      <div className="sm:col-span-3">
+                        <label
+                          htmlFor={`ticket-class-price-${index}`}
+                          className="block font-mono text-[10px] uppercase tracking-[0.14em] text-[var(--ink-subtle)]"
+                        >
+                          Price (₹)
+                        </label>
+                        <input
+                          id={`ticket-class-price-${index}`}
+                          type="number"
+                          min="0"
+                          step="0.01"
+                          value={tc.price}
+                          onChange={(e) =>
+                            updateTicketClassField(
+                              index,
+                              'price',
+                              e.target.value
+                            )
+                          }
+                          placeholder="499.00"
+                          className="mt-1 w-full rounded-lg border border-[var(--border-strong)] bg-[var(--surface-canvas)] px-3 py-2 text-sm text-[var(--ink-primary)] focus:border-[var(--accent)] focus:outline-none"
+                        />
+                        {rowErr?.price && (
+                          <p className="mt-1 text-xs text-rose-600 dark:text-rose-400">
+                            {rowErr.price}
+                          </p>
+                        )}
+                      </div>
+
+                      <div className="sm:col-span-3">
+                        <label
+                          htmlFor={`ticket-class-seats-${index}`}
+                          className="block font-mono text-[10px] uppercase tracking-[0.14em] text-[var(--ink-subtle)]"
+                        >
+                          Available Seats
+                        </label>
+                        <input
+                          id={`ticket-class-seats-${index}`}
+                          type="number"
+                          min="0"
+                          step="1"
+                          value={tc.availableSeats}
+                          onChange={(e) =>
+                            updateTicketClassField(
+                              index,
+                              'availableSeats',
+                              e.target.value
+                            )
+                          }
+                          placeholder="100"
+                          className="mt-1 w-full rounded-lg border border-[var(--border-strong)] bg-[var(--surface-canvas)] px-3 py-2 text-sm text-[var(--ink-primary)] focus:border-[var(--accent)] focus:outline-none"
+                        />
+                        {rowErr?.availableSeats && (
+                          <p className="mt-1 text-xs text-rose-600 dark:text-rose-400">
+                            {rowErr.availableSeats}
+                          </p>
+                        )}
+                      </div>
+
+                      <div className="sm:col-span-1 flex sm:justify-end sm:pt-6">
+                        <button
+                          type="button"
+                          aria-label={`Remove ticket class ${index + 1}`}
+                          disabled={
+                            isSubmitting ||
+                            values.ticketClasses.length <= MIN_TICKET_CLASSES
+                          }
+                          onClick={() => handleRemoveTicketClass(index)}
+                          className="rounded-lg border border-rose-500/35 px-2.5 py-2 text-xs font-medium text-rose-600 dark:text-rose-400 hover:bg-rose-500/10 disabled:opacity-35 cursor-pointer disabled:cursor-not-allowed"
+                        >
+                          ×
+                        </button>
+                      </div>
+                    </div>
+                  </div>
+                );
+              })}
             </div>
           </div>
 

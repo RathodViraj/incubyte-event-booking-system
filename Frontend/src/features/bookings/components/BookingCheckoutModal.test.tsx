@@ -14,8 +14,32 @@ const sampleEvent: EventItem = {
   venue: 'Grand Hall',
   category: 'conference',
   eventStart: '2027-06-20T18:00:00.000Z',
-  ticketPrice: 50,
-  availableSeats: 6,
+  gstRate: 18,
+  currency: 'INR',
+  ticketPrice: 500,
+  availableSeats: 8,
+  ticketClasses: [
+    {
+      id: 'tc-std',
+      eventId: 'evt-1',
+      name: 'Standard',
+      price: 500,
+      availableSeats: 6,
+      currency: 'INR',
+      createdAt: '',
+      updatedAt: '',
+    },
+    {
+      id: 'tc-vip',
+      eventId: 'evt-1',
+      name: 'VIP',
+      price: 1000,
+      availableSeats: 2,
+      currency: 'INR',
+      createdAt: '',
+      updatedAt: '',
+    },
+  ],
   createdAt: '',
   updatedAt: '',
 };
@@ -24,8 +48,15 @@ const sampleBooking: Booking = {
   id: 'bkg-101',
   userId: 'user-1',
   eventId: 'evt-1',
-  tickets: 3,
-  totalPrice: 150,
+  ticketClassId: 'tc-vip',
+  ticketClassName: 'VIP',
+  tickets: 2,
+  unitPrice: 1000,
+  baseAmount: 2000,
+  gstRate: 18,
+  gstAmount: 360,
+  totalPrice: 2360,
+  currency: 'INR',
   status: 'confirmed',
   bookedAt: '2026-12-11T15:00:00.000Z',
   updatedAt: '2026-12-11T15:00:00.000Z',
@@ -36,8 +67,10 @@ const sampleBooking: Booking = {
     venue: 'Grand Hall',
     category: 'conference',
     eventStart: '2027-06-20T18:00:00.000Z',
-    ticketPrice: 50,
-    availableSeats: 3,
+    gstRate: 18,
+    currency: 'INR',
+    ticketPrice: 500,
+    availableSeats: 6,
   },
 };
 
@@ -58,7 +91,7 @@ describe('BookingCheckoutModal', () => {
     vi.restoreAllMocks();
   });
 
-  it('updates live total price and confirms booking using server response', async () => {
+  it('allows selecting a ticket class, calculates INR + GST breakdown live, and confirms booking', async () => {
     const user = userEvent.setup();
     const onBooked = vi.fn();
     const bookSpy = vi
@@ -67,29 +100,36 @@ describe('BookingCheckoutModal', () => {
 
     renderModal(onBooked);
 
-    expect(screen.getByText('$50.00')).toBeInTheDocument();
+    // Defaults to Standard (500 + 18% GST = 590)
+    expect(screen.getByText('₹590.00')).toBeInTheDocument();
 
-    const plusBtn = screen.getByRole('button', { name: /increase tickets/i });
-    await user.click(plusBtn);
-    await user.click(plusBtn);
+    // Switch to VIP (1000)
+    await user.click(screen.getByRole('radio', { name: /vip/i }));
+    expect(screen.getByText('₹1,180.00')).toBeInTheDocument();
 
-    expect(screen.getByLabelText(/ticket quantity/i)).toHaveValue(3);
-    expect(screen.getByText('$150.00')).toBeInTheDocument();
+    // Increase to 2 tickets -> Base ₹2,000.00, GST ₹360.00, Total ₹2,360.00
+    await user.click(screen.getByRole('button', { name: /increase tickets/i }));
+    expect(screen.getByLabelText(/ticket quantity/i)).toHaveValue(2);
+    expect(screen.getByText('₹2,000.00')).toBeInTheDocument();
+    expect(screen.getByText('₹360.00')).toBeInTheDocument();
+    expect(screen.getByText('₹2,360.00')).toBeInTheDocument();
 
     await user.click(
-      screen.getByRole('button', { name: /confirm 3 tickets/i })
+      screen.getByRole('button', { name: /confirm 2 tickets/i })
     );
 
     await waitFor(() => {
-      expect(bookSpy).toHaveBeenCalledWith('evt-1', 3);
+      expect(bookSpy).toHaveBeenCalledWith('evt-1', 2, 'tc-vip');
       expect(onBooked).toHaveBeenCalledWith(sampleBooking);
     });
 
     expect(screen.getByText(/booking confirmed/i)).toBeInTheDocument();
     expect(screen.getByText(/bkg-101/i)).toBeInTheDocument();
+    expect(screen.getByText('VIP')).toBeInTheDocument();
+    expect(screen.getByText('₹2,360.00')).toBeInTheDocument();
   });
 
-  it('validates invalid ticket counts before calling API', async () => {
+  it('validates invalid ticket counts against the selected ticket class seats before calling API', async () => {
     const user = userEvent.setup();
     const bookSpy = vi.spyOn(bookingsApi, 'bookTickets');
     renderModal();

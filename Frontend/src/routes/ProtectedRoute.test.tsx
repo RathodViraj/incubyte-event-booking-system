@@ -118,6 +118,37 @@ describe('Route guards', () => {
     expect(screen.getByText(/admin access required/i)).toBeInTheDocument();
   });
 
+  it('restricts admin users from accessing user-only booking route', () => {
+    saveAuthSession({
+      token: createJwt('admin'),
+      user: {
+        id: 'admin-1',
+        name: 'Admin',
+        email: 'admin@example.com',
+        role: 'admin',
+        createdAt: '',
+        updatedAt: '',
+      },
+    });
+
+    render(
+      <MemoryRouter initialEntries={['/bookings']}>
+        <AuthProvider>
+          <Routes>
+            <Route element={<ProtectedRoute requiredRole="user" />}>
+              <Route path="/bookings" element={<div>Bookings Page</div>} />
+            </Route>
+          </Routes>
+        </AuthProvider>
+      </MemoryRouter>
+    );
+
+    expect(screen.queryByText('Bookings Page')).not.toBeInTheDocument();
+    expect(
+      screen.getByText(/standard user access required/i)
+    ).toBeInTheDocument();
+  });
+
   it('allows admin users on admin-only route', () => {
     saveAuthSession({
       token: createJwt('admin'),

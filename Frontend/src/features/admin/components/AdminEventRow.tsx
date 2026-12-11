@@ -9,7 +9,11 @@ interface AdminEventRowProps {
   event: EventItem;
   isBusy: boolean;
   onEdit: (event: EventItem) => void;
-  onAddSeats: (eventId: string, seats: number) => Promise<void>;
+  onAddSeats: (
+    eventId: string,
+    seats: number,
+    ticketClassId?: string
+  ) => Promise<void>;
   onDelete: (eventId: string) => Promise<void>;
 }
 
@@ -20,11 +24,17 @@ export function AdminEventRow({
   onAddSeats,
   onDelete,
 }: AdminEventRowProps) {
+  const classes = event.ticketClasses ?? [];
   const [seatsInput, setSeatsInput] = useState('10');
+  const [selectedClassId, setSelectedClassId] = useState<string>(
+    classes[0]?.id ?? ''
+  );
   const [seatsError, setSeatsError] = useState<string | null>(null);
   const [confirmingDelete, setConfirmingDelete] = useState(false);
 
   const { date, time } = formatEventDateTime(event.eventStart);
+  const activeClassId =
+    classes.find((tc) => tc.id === selectedClassId)?.id ?? classes[0]?.id;
 
   const handleAddSeatsSubmit = async (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
@@ -34,7 +44,11 @@ export function AdminEventRow({
     setSeatsError(validation);
     if (validation) return;
 
-    await onAddSeats(event.id, Number(seatsInput));
+    if (activeClassId) {
+      await onAddSeats(event.id, Number(seatsInput), activeClassId);
+    } else {
+      await onAddSeats(event.id, Number(seatsInput));
+    }
   };
 
   return (
@@ -53,8 +67,15 @@ export function AdminEventRow({
               {event.availableSeats} seats
             </span>
             <span className="font-mono text-xs font-semibold text-[var(--ink-muted)]">
-              {formatCurrency(event.ticketPrice)}
+              {classes.length > 1
+                ? `From ${formatCurrency(event.ticketPrice)}`
+                : formatCurrency(event.ticketPrice)}
             </span>
+            {(event.gstRate ?? 0) > 0 && (
+              <span className="rounded-md border border-[var(--border-hairline)] bg-[var(--surface-canvas)] px-2 py-0.5 font-mono text-[10px] font-semibold text-[var(--ink-muted)]">
+                GST {event.gstRate}%
+              </span>
+            )}
           </div>
 
           <h2 className="font-display text-xl font-bold tracking-tight text-[var(--ink-primary)]">
@@ -64,7 +85,18 @@ export function AdminEventRow({
           <div className="flex flex-wrap items-center gap-4 text-xs text-[var(--ink-muted)]">
             <span className="inline-flex items-center gap-1.5">
               <MapPinIcon className="h-3.5 w-3.5 text-[var(--ink-subtle)]" />
-              {event.venue}
+              {event.googleMapsUrl ? (
+                <a
+                  href={event.googleMapsUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="underline decoration-dotted underline-offset-4 hover:text-[var(--accent)]"
+                >
+                  {event.venue}
+                </a>
+              ) : (
+                event.venue
+              )}
             </span>
             <span className="inline-flex items-center gap-1.5 font-mono">
               <CalendarIcon className="h-3.5 w-3.5 text-[var(--ink-subtle)]" />
@@ -72,14 +104,41 @@ export function AdminEventRow({
               {time ? ` · ${time}` : ''}
             </span>
           </div>
+
+          {classes.length > 0 && (
+            <div className="flex flex-wrap gap-1.5 pt-1">
+              {classes.map((tc) => (
+                <span
+                  key={tc.id}
+                  className="rounded-lg border border-[var(--border-hairline)] bg-[var(--surface-canvas)] px-2.5 py-1 font-mono text-[11px] text-[var(--ink-muted)]"
+                >
+                  {tc.name}: {formatCurrency(tc.price)} ({tc.availableSeats})
+                </span>
+              ))}
+            </div>
+          )}
         </div>
 
         <div className="flex flex-wrap items-center gap-3 pt-2 lg:pt-0">
           <form
             onSubmit={handleAddSeatsSubmit}
             noValidate
-            className="flex items-center gap-2"
+            className="flex flex-wrap items-center gap-2"
           >
+            {classes.length > 1 && (
+              <select
+                aria-label={`Select ticket class for ${event.eventCode}`}
+                value={activeClassId}
+                onChange={(e) => setSelectedClassId(e.target.value)}
+                className="rounded-xl border border-[var(--border-strong)] bg-[var(--surface-canvas)] px-2.5 py-2 font-mono text-xs text-[var(--ink-primary)] focus:border-[var(--accent)] focus:outline-none"
+              >
+                {classes.map((tc) => (
+                  <option key={tc.id} value={tc.id}>
+                    {tc.name}
+                  </option>
+                ))}
+              </select>
+            )}
             <input
               type="number"
               min="1"

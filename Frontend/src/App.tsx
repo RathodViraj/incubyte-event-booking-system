@@ -27,7 +27,7 @@ export function AppRoutes() {
       <Route element={<AppLayout />}>
         <Route path="/events" element={<EventsPage />} />
 
-        <Route element={<ProtectedRoute />}>
+        <Route element={<ProtectedRoute requiredRole="user" />}>
           <Route path="/bookings" element={<BookingsPage />} />
         </Route>
 

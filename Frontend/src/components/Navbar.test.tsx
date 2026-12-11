@@ -83,7 +83,7 @@ describe('Navbar role-aware navigation', () => {
     expect(screen.getByText('Standard Member')).toBeInTheDocument();
   });
 
-  it('shows Admin Studio for admin users and logs out cleanly', async () => {
+  it('shows Admin Studio, hides My Bookings for admin users, and logs out cleanly', async () => {
     const user = userEvent.setup();
     saveAuthSession({
       token: createJwt('admin'),
@@ -102,6 +102,9 @@ describe('Navbar role-aware navigation', () => {
     expect(
       screen.getByRole('link', { name: /admin studio/i })
     ).toBeInTheDocument();
+    expect(
+      screen.queryByRole('link', { name: /my bookings/i })
+    ).not.toBeInTheDocument();
 
     await user.click(screen.getByRole('button', { name: /sign out/i }));
 

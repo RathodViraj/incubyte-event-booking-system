@@ -37,12 +37,16 @@ export function BookingStubCard({
     ? 'border-emerald-500/35 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300'
     : 'border-stone-400/35 bg-stone-500/10 text-[var(--ink-muted)]';
 
+  const baseAmount = booking.baseAmount ?? booking.totalPrice;
+  const gstRate = booking.gstRate ?? 0;
+  const gstAmount = booking.gstAmount ?? 0;
+
   return (
     <article className="flex flex-col sm:flex-row rounded-2xl border border-[var(--border-hairline)] bg-[var(--surface-elevated)] shadow-xs">
       <div className="flex-1 p-5 sm:p-6 flex flex-col justify-between">
         <div>
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <div className="flex items-center gap-2">
+            <div className="flex flex-wrap items-center gap-2">
               <span className="font-mono text-xs font-semibold tracking-wider text-[var(--accent)]">
                 {event?.eventCode ?? booking.eventId}
               </span>
@@ -53,6 +57,11 @@ export function BookingStubCard({
                     {event.category}
                   </span>
                 </>
+              )}
+              {booking.ticketClassName && (
+                <span className="rounded-md border border-[var(--border-hairline)] bg-[var(--surface-canvas)] px-2 py-0.5 font-mono text-[10px] font-semibold uppercase tracking-wider text-[var(--ink-primary)]">
+                  {booking.ticketClassName}
+                </span>
               )}
             </div>
 
@@ -73,7 +82,18 @@ export function BookingStubCard({
           {event?.venue && (
             <div className="flex items-center gap-2">
               <MapPinIcon className="h-4 w-4 shrink-0 text-[var(--ink-subtle)]" />
-              <span>{event.venue}</span>
+              {event.googleMapsUrl ? (
+                <a
+                  href={event.googleMapsUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="underline decoration-dotted underline-offset-4 hover:text-[var(--accent)]"
+                >
+                  {event.venue}
+                </a>
+              ) : (
+                <span>{event.venue}</span>
+              )}
             </div>
           )}
           <div className="flex items-center gap-2">
@@ -98,17 +118,22 @@ export function BookingStubCard({
         <span className="h-4 w-4 -mr-2 sm:mr-0 sm:-mb-2 rounded-full border border-[var(--border-hairline)] bg-[var(--surface-canvas)]" />
       </div>
 
-      {/* Stub summary + cancellation controls */}
-      <div className="sm:w-56 shrink-0 p-5 sm:p-6 flex flex-col justify-between gap-4 bg-[var(--surface-subtle)]/45 rounded-b-2xl sm:rounded-b-none sm:rounded-r-2xl">
-        <div>
+      {/* Stub summary + GST breakdown + cancellation controls */}
+      <div className="sm:w-60 shrink-0 p-5 sm:p-6 flex flex-col justify-between gap-4 bg-[var(--surface-subtle)]/45 rounded-b-2xl sm:rounded-b-none sm:rounded-r-2xl">
+        <div className="space-y-1">
           <p className="font-mono text-[10px] uppercase tracking-[0.18em] text-[var(--ink-subtle)]">
-            Total Paid
+            Total Paid (INR)
           </p>
-          <p className="mt-0.5 font-mono text-2xl font-bold text-[var(--ink-primary)]">
+          <p className="font-mono text-2xl font-bold text-[var(--ink-primary)]">
             {formatCurrency(booking.totalPrice)}
           </p>
-          <p className="mt-1 font-mono text-xs text-[var(--ink-muted)]">
+          <p className="font-mono text-xs text-[var(--ink-muted)]">
             {booking.tickets} {booking.tickets === 1 ? 'ticket' : 'tickets'}
+            {booking.ticketClassName ? ` · ${booking.ticketClassName}` : ''}
+          </p>
+          <p className="font-mono text-[11px] text-[var(--ink-subtle)]">
+            Base {formatCurrency(baseAmount)} + GST ({gstRate}%){' '}
+            {formatCurrency(gstAmount)}
           </p>
         </div>
 

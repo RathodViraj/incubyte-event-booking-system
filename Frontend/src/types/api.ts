@@ -1,4 +1,5 @@
 export type UserRole = 'user' | 'admin';
+export type CurrencyCode = 'INR';
 
 export interface User {
   id: string;
@@ -9,6 +10,24 @@ export interface User {
   updatedAt: string;
 }
 
+export interface TicketClassItem {
+  id: string;
+  eventId: string;
+  name: string;
+  price: number;
+  availableSeats: number;
+  currency: CurrencyCode;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface TicketClassPayloadItem {
+  id?: string;
+  name: string;
+  price: number;
+  availableSeats: number;
+}
+
 export interface EventItem {
   id: string;
   eventCode: string;
@@ -16,8 +35,12 @@ export interface EventItem {
   venue: string;
   category: string;
   eventStart: string;
+  googleMapsUrl?: string | null;
+  gstRate?: number;
+  currency?: CurrencyCode;
   ticketPrice: number;
   availableSeats: number;
+  ticketClasses?: TicketClassItem[];
   createdAt: string;
   updatedAt: string;
 }
@@ -31,6 +54,9 @@ export interface BookingEventSummary {
   venue: string;
   category: string;
   eventStart: string;
+  googleMapsUrl?: string | null;
+  gstRate?: number;
+  currency?: CurrencyCode;
   ticketPrice: number;
   availableSeats: number;
 }
@@ -39,8 +65,15 @@ export interface Booking {
   id: string;
   userId: string;
   eventId: string;
+  ticketClassId?: string | null;
+  ticketClassName?: string;
   tickets: number;
+  unitPrice?: number;
+  baseAmount?: number;
+  gstRate?: number;
+  gstAmount?: number;
   totalPrice: number;
+  currency?: CurrencyCode;
   status: BookingStatus;
   bookedAt: string;
   updatedAt: string;
@@ -115,6 +148,7 @@ export interface EventsListResponseData {
 
 export interface BookTicketsRequest {
   tickets: number;
+  ticketClassId?: string;
 }
 
 export interface BookingResponseData {
@@ -131,14 +165,18 @@ export interface CreateEventRequest {
   venue: string;
   category: string;
   eventStart: string;
-  ticketPrice: number;
-  availableSeats: number;
+  googleMapsUrl?: string | null;
+  gstRate?: number;
+  ticketPrice?: number;
+  availableSeats?: number;
+  ticketClasses?: TicketClassPayloadItem[];
 }
 
 export type UpdateEventRequest = Partial<CreateEventRequest>;
 
 export interface AddSeatsRequest {
   seats: number;
+  ticketClassId?: string;
 }
 
 export interface EventResponseData {

@@ -37,7 +37,7 @@ export function Navbar() {
             <NavLink to="/events" className={navLinkClass}>
               Events
             </NavLink>
-            {isAuthenticated && (
+            {isAuthenticated && !isAdmin && (
               <NavLink to="/bookings" className={navLinkClass}>
                 My Bookings
               </NavLink>
@@ -125,7 +125,7 @@ export function Navbar() {
             >
               Events
             </NavLink>
-            {isAuthenticated && (
+            {isAuthenticated && !isAdmin && (
               <NavLink
                 to="/bookings"
                 onClick={() => setMobileOpen(false)}

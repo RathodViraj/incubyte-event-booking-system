@@ -237,33 +237,33 @@ and the commit is pushed to the remote repository.
 
 ### Frontend
 
-- [ ] Replace USD currency display with INR (₹) throughout the
+- [x] Replace USD currency display with INR (₹) throughout the
     application.
-- [ ] Remove booking functionality from admin pages.
-- [ ] Hide booking actions and booking navigation for admin accounts.
-- [ ] Add ticket class management to the existing admin event creation
+- [x] Remove booking functionality from admin pages.
+- [x] Hide booking actions and booking navigation for admin accounts.
+- [x] Add ticket class management to the existing admin event creation
     form.
-- [ ] Allow admins to add between 1 and 10 ticket classes.
-- [ ] Provide inputs for ticket class name, price and available seats.
-- [ ] Allow admins to update and remove ticket classes.
-- [ ] Display available ticket classes on event details.
-- [ ] Allow users to select a ticket class before booking.
-- [ ] Display the selected ticket class and its price during booking.
-- [ ] Add an optional Google Maps URL field to the admin event form.
-- [ ] Display the venue as a clickable link when a map URL is available.
-- [ ] Open the map link in Google Maps or the user's browser.
-- [ ] Hide the map link when no URL is configured.
-- [ ] Add a GST percentage field to the admin event form.
-- [ ] Display base amount, GST amount and final payable amount during
+- [x] Allow admins to add between 1 and 10 ticket classes.
+- [x] Provide inputs for ticket class name, price and available seats.
+- [x] Allow admins to update and remove ticket classes.
+- [x] Display available ticket classes on event details.
+- [x] Allow users to select a ticket class before booking.
+- [x] Display the selected ticket class and its price during booking.
+- [x] Add an optional Google Maps URL field to the admin event form.
+- [x] Display the venue as a clickable link when a map URL is available.
+- [x] Open the map link in Google Maps or the user's browser.
+- [x] Hide the map link when no URL is configured.
+- [x] Add a GST percentage field to the admin event form.
+- [x] Display base amount, GST amount and final payable amount during
     booking.
-- [ ] Display the pricing breakdown in booking confirmation and booking
+- [x] Display the pricing breakdown in booking confirmation and booking
     history.
-- [ ] Ensure all monetary values are displayed in INR.
-- [ ] Test admin and user navigation and booking restrictions.
-- [ ] Test ticket class creation, editing, removal and selection.
-- [ ] Test GST pricing breakdown and validation.
-- [ ] Test optional Google Maps link behaviour.
-- [ ] Run tests, review changes, commit and push the frontend
+- [x] Ensure all monetary values are displayed in INR.
+- [x] Test admin and user navigation and booking restrictions.
+- [x] Test ticket class creation, editing, removal and selection.
+- [x] Test GST pricing breakdown and validation.
+- [x] Test optional Google Maps link behaviour.
+- [x] Run tests, review changes, commit and push the frontend
     improvements module.
 
 ## 11. Event image upload and management

@@ -11,14 +11,39 @@ const baseUpcomingEvent: EventItem = {
   venue: 'Grand Convention Hall',
   category: 'conference',
   eventStart: '2027-06-15T18:00:00.000Z',
+  googleMapsUrl: null,
+  gstRate: 18,
+  currency: 'INR',
   ticketPrice: 99.5,
   availableSeats: 45,
+  ticketClasses: [
+    {
+      id: 'tc-1',
+      eventId: 'evt-1',
+      name: 'Standard',
+      price: 99.5,
+      availableSeats: 35,
+      currency: 'INR',
+      createdAt: '',
+      updatedAt: '',
+    },
+    {
+      id: 'tc-2',
+      eventId: 'evt-1',
+      name: 'VIP',
+      price: 499,
+      availableSeats: 10,
+      currency: 'INR',
+      createdAt: '',
+      updatedAt: '',
+    },
+  ],
   createdAt: '2026-12-10T00:00:00.000Z',
   updatedAt: '2026-12-10T00:00:00.000Z',
 };
 
 describe('EventTicketCard', () => {
-  it('renders event metadata, price, and enabled Reserve Pass button for upcoming available events', async () => {
+  it('renders event metadata, INR price, ticket classes, GST note, and enabled Reserve Pass button', async () => {
     const user = userEvent.setup();
     const onSelect = vi.fn();
 
@@ -35,14 +60,57 @@ describe('EventTicketCard', () => {
       screen.getByRole('heading', { name: /typescript architecture summit/i })
     ).toBeInTheDocument();
     expect(screen.getByText('Grand Convention Hall')).toBeInTheDocument();
+    expect(
+      screen.queryByRole('link', { name: /grand convention hall/i })
+    ).not.toBeInTheDocument();
     expect(screen.getByText('conference')).toBeInTheDocument();
-    expect(screen.getByText('$99.50')).toBeInTheDocument();
+    expect(screen.getByText('₹99.50')).toBeInTheDocument();
+    expect(screen.getByText(/\+ 18% GST/i)).toBeInTheDocument();
+    expect(screen.getByText(/standard · ₹99\.50 \(35\)/i)).toBeInTheDocument();
+    expect(screen.getByText(/vip · ₹499\.00 \(10\)/i)).toBeInTheDocument();
     expect(screen.getByText(/45 seats left/i)).toBeInTheDocument();
 
     const button = screen.getByRole('button', { name: /reserve pass/i });
     expect(button).toBeEnabled();
     await user.click(button);
     expect(onSelect).toHaveBeenCalledWith(baseUpcomingEvent);
+  });
+
+  it('renders venue as an external Google Maps link when googleMapsUrl is configured', () => {
+    render(
+      <EventTicketCard
+        event={{
+          ...baseUpcomingEvent,
+          googleMapsUrl: 'https://maps.google.com/?q=Grand+Convention+Hall',
+        }}
+        nowMs={Date.parse('2026-12-11T12:00:00.000Z')}
+      />
+    );
+
+    const mapLink = screen.getByRole('link', {
+      name: /grand convention hall/i,
+    });
+    expect(mapLink).toHaveAttribute(
+      'href',
+      'https://maps.google.com/?q=Grand+Convention+Hall'
+    );
+    expect(mapLink).toHaveAttribute('target', '_blank');
+    expect(mapLink).toHaveAttribute('rel', 'noopener noreferrer');
+  });
+
+  it('hides booking button for admin users', () => {
+    render(
+      <EventTicketCard
+        event={baseUpcomingEvent}
+        nowMs={Date.parse('2026-12-11T12:00:00.000Z')}
+        isAdmin
+      />
+    );
+
+    expect(
+      screen.queryByRole('button', { name: /reserve pass/i })
+    ).not.toBeInTheDocument();
+    expect(screen.getByText(/admin view only/i)).toBeInTheDocument();
   });
 
   it('disables booking when upcoming event is sold out', () => {

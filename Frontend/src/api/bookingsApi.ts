@@ -6,12 +6,16 @@ import type {
 import { apiRequest } from './client';
 
 export const bookingsApi = {
-  async bookTickets(eventId: string, tickets: number): Promise<Booking> {
+  async bookTickets(
+    eventId: string,
+    tickets: number,
+    ticketClassId?: string
+  ): Promise<Booking> {
     const data = await apiRequest<BookingResponseData>(
       `/events/${eventId}/book`,
       {
         method: 'POST',
-        body: { tickets },
+        body: ticketClassId ? { tickets, ticketClassId } : { tickets },
       }
     );
     return data.booking;

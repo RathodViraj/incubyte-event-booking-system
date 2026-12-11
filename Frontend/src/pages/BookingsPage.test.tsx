@@ -40,8 +40,15 @@ const upcomingConfirmedBooking: Booking = {
   id: 'bkg-1',
   userId: 'user-1',
   eventId: 'evt-1',
+  ticketClassId: 'tc-1',
+  ticketClassName: 'Gold',
   tickets: 2,
-  totalPrice: 120,
+  unitPrice: 500,
+  baseAmount: 1000,
+  gstRate: 18,
+  gstAmount: 180,
+  totalPrice: 1180,
+  currency: 'INR',
   status: 'confirmed',
   bookedAt: '2026-12-11T09:00:00.000Z',
   updatedAt: '2026-12-11T09:00:00.000Z',
@@ -52,7 +59,10 @@ const upcomingConfirmedBooking: Booking = {
     venue: 'Barbican Annex',
     category: 'music',
     eventStart: '2027-08-20T19:00:00.000Z',
-    ticketPrice: 60,
+    googleMapsUrl: 'https://maps.google.com/?q=Barbican+Annex',
+    gstRate: 18,
+    currency: 'INR',
+    ticketPrice: 500,
     availableSeats: 20,
   },
 };
@@ -60,7 +70,12 @@ const upcomingConfirmedBooking: Booking = {
 const alreadyCancelledBooking: Booking = {
   ...upcomingConfirmedBooking,
   id: 'bkg-2',
+  ticketClassName: 'Standard',
   tickets: 1,
+  unitPrice: 40,
+  baseAmount: 40,
+  gstRate: 0,
+  gstAmount: 0,
   totalPrice: 40,
   status: 'cancelled',
   event: {
@@ -75,7 +90,12 @@ const alreadyCancelledBooking: Booking = {
 const startedConfirmedBooking: Booking = {
   ...upcomingConfirmedBooking,
   id: 'bkg-3',
+  ticketClassName: 'General',
   tickets: 3,
+  unitPrice: 30,
+  baseAmount: 90,
+  gstRate: 0,
+  gstAmount: 0,
   totalPrice: 90,
   status: 'confirmed',
   event: {
@@ -122,8 +142,14 @@ describe('BookingsPage', () => {
     expect(
       await screen.findByRole('heading', { name: /sonic architecture live/i })
     ).toBeInTheDocument();
-    expect(screen.getByText('$120.00')).toBeInTheDocument();
-    expect(screen.getByText(/2 tickets/i)).toBeInTheDocument();
+    expect(screen.getByText('₹1,180.00')).toBeInTheDocument();
+    expect(
+      screen.getByText(/base ₹1,000\.00 \+ gst \(18%\) ₹180\.00/i)
+    ).toBeInTheDocument();
+    expect(screen.getByText(/2 tickets · gold/i)).toBeInTheDocument();
+    expect(
+      screen.getAllByRole('link', { name: /barbican annex/i })[0]
+    ).toHaveAttribute('href', 'https://maps.google.com/?q=Barbican+Annex');
     expect(
       screen.getByRole('heading', { name: /cancelled design workshop/i })
     ).toBeInTheDocument();

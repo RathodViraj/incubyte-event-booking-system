@@ -416,4 +416,38 @@ describe('EventsPage', () => {
     expect(await screen.findByText(/booking confirmed/i)).toBeInTheDocument();
     expect(screen.getByText(/22 seats left/i)).toBeInTheDocument();
   });
+
+  it('hides Reserve Pass booking actions when signed in as an admin user', async () => {
+    const header = btoa(JSON.stringify({ alg: 'HS256', typ: 'JWT' }));
+    const body = btoa(
+      JSON.stringify({
+        sub: 'admin-1',
+        email: 'admin@example.com',
+        role: 'admin',
+        exp: Math.floor(Date.now() / 1000) + 3600,
+      })
+    );
+    saveAuthSession({
+      token: `${header}.${body}.sig`,
+      user: {
+        id: 'admin-1',
+        name: 'Admin Organizer',
+        email: 'admin@example.com',
+        role: 'admin',
+        createdAt: '',
+        updatedAt: '',
+      },
+    });
+    vi.spyOn(eventsApi, 'listUpcoming').mockResolvedValue(
+      makePageResponse([sampleEvents[0]])
+    );
+
+    renderEventsPage();
+
+    await screen.findByRole('heading', { name: /sonic architecture live/i });
+    expect(
+      screen.queryByRole('button', { name: /reserve pass/i })
+    ).not.toBeInTheDocument();
+    expect(screen.getByText(/admin view only/i)).toBeInTheDocument();
+  });
 });

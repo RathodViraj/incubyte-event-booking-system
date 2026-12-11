@@ -43,8 +43,23 @@ const sampleEvent: EventItem = {
   venue: 'Foundry Hall',
   category: 'conference',
   eventStart: '2027-08-15T18:00:00.000Z',
-  ticketPrice: 95,
+  googleMapsUrl: 'https://maps.google.com/?q=Foundry+Hall',
+  gstRate: 18,
+  currency: 'INR',
+  ticketPrice: 950,
   availableSeats: 80,
+  ticketClasses: [
+    {
+      id: 'tc-1',
+      eventId: 'evt-1',
+      name: 'Standard',
+      price: 950,
+      availableSeats: 80,
+      currency: 'INR',
+      createdAt: '',
+      updatedAt: '',
+    },
+  ],
   createdAt: '',
   updatedAt: '',
 };
@@ -71,7 +86,7 @@ describe('AdminPage', () => {
     clearAuthSession();
   });
 
-  it('creates a new event through the modal form and displays it in the studio ledger', async () => {
+  it('creates a new event with ticket classes, GST %, and Google Maps URL through the modal form', async () => {
     const user = userEvent.setup();
     vi.spyOn(eventsApi, 'listUpcoming').mockResolvedValue({
       events: [sampleEvent],
@@ -91,8 +106,32 @@ describe('AdminPage', () => {
       name: 'Midnight Jazz Session',
       venue: 'Blue Note',
       category: 'music',
-      ticketPrice: 45,
-      availableSeats: 60,
+      googleMapsUrl: 'https://maps.google.com/?q=Blue+Note',
+      gstRate: 18,
+      ticketPrice: 450,
+      availableSeats: 70,
+      ticketClasses: [
+        {
+          id: 'tc-a',
+          eventId: 'evt-2',
+          name: 'General',
+          price: 450,
+          availableSeats: 60,
+          currency: 'INR',
+          createdAt: '',
+          updatedAt: '',
+        },
+        {
+          id: 'tc-b',
+          eventId: 'evt-2',
+          name: 'VIP',
+          price: 1200,
+          availableSeats: 10,
+          currency: 'INR',
+          createdAt: '',
+          updatedAt: '',
+        },
+      ],
     };
     const createSpy = vi
       .spyOn(eventsApi, 'createEvent')
@@ -111,10 +150,37 @@ describe('AdminPage', () => {
     await user.type(screen.getByLabelText(/^venue$/i), 'Blue Note');
     await user.type(screen.getByLabelText(/^category$/i), 'music');
     await user.type(screen.getByLabelText(/date & time/i), '2027-09-10T20:00');
-    await user.clear(screen.getByLabelText(/ticket price/i));
-    await user.type(screen.getByLabelText(/ticket price/i), '45');
-    await user.clear(screen.getByLabelText(/available seats/i));
-    await user.type(screen.getByLabelText(/available seats/i), '60');
+    await user.type(
+      screen.getByLabelText(/google maps url/i),
+      'https://maps.google.com/?q=Blue+Note'
+    );
+    await user.clear(screen.getByLabelText(/gst rate/i));
+    await user.type(screen.getByLabelText(/gst rate/i), '18');
+
+    const firstPrice = document.getElementById(
+      'ticket-class-price-0'
+    ) as HTMLInputElement;
+    const firstSeats = document.getElementById(
+      'ticket-class-seats-0'
+    ) as HTMLInputElement;
+    await user.type(firstPrice, '450');
+    await user.type(firstSeats, '60');
+
+    await user.click(
+      screen.getByRole('button', { name: /\+ add ticket class/i })
+    );
+    await user.type(
+      document.getElementById('ticket-class-name-1') as HTMLInputElement,
+      'VIP'
+    );
+    await user.type(
+      document.getElementById('ticket-class-price-1') as HTMLInputElement,
+      '1200'
+    );
+    await user.type(
+      document.getElementById('ticket-class-seats-1') as HTMLInputElement,
+      '10'
+    );
 
     await user.click(screen.getByRole('button', { name: /publish event/i }));
 
@@ -125,8 +191,12 @@ describe('AdminPage', () => {
           name: 'Midnight Jazz Session',
           venue: 'Blue Note',
           category: 'music',
-          ticketPrice: 45,
-          availableSeats: 60,
+          googleMapsUrl: 'https://maps.google.com/?q=Blue+Note',
+          gstRate: 18,
+          ticketClasses: [
+            { name: 'General', price: 450, availableSeats: 60 },
+            { name: 'VIP', price: 1200, availableSeats: 10 },
+          ],
         })
       );
     });
@@ -204,7 +274,7 @@ describe('AdminPage', () => {
     await user.click(screen.getByRole('button', { name: /add seats/i }));
 
     await waitFor(() => {
-      expect(addSeatsSpy).toHaveBeenCalledWith('evt-1', 30);
+      expect(addSeatsSpy).toHaveBeenCalledWith('evt-1', 30, 'tc-1');
     });
 
     expect(await screen.findByText(/110 seats/i)).toBeInTheDocument();

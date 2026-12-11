@@ -40,7 +40,7 @@ function mergeUniqueEvents(
 }
 
 export function EventsPage() {
-  const { isAuthenticated } = useAuth();
+  const { isAuthenticated, isAdmin } = useAuth();
 
   const [events, setEvents] = useState<EventItem[]>([]);
   const [pagination, setPagination] = useState<PaginationMeta | null>(null);
@@ -389,22 +389,35 @@ export function EventsPage() {
         onQuickCategory={handleQuickCategory}
       />
 
-      {bookingEvent && (
+      {!isAdmin && bookingEvent && (
         <BookingCheckoutModal
           event={bookingEvent}
           onClose={() => setBookingEvent(null)}
           onBooked={(booking: Booking) => {
             setEvents((prev) =>
-              prev.map((item) =>
-                item.id === booking.eventId
-                  ? {
-                      ...item,
-                      availableSeats:
-                        booking.event?.availableSeats ??
-                        Math.max(0, item.availableSeats - booking.tickets),
-                    }
-                  : item
-              )
+              prev.map((item) => {
+                if (item.id !== booking.eventId) return item;
+                const nextTicketClasses = item.ticketClasses?.map((tc) =>
+                  tc.id === booking.ticketClassId
+                    ? {
+                        ...tc,
+                        availableSeats: Math.max(
+                          0,
+                          tc.availableSeats - booking.tickets
+                        ),
+                      }
+                    : tc
+                );
+                return {
+                  ...item,
+                  availableSeats:
+                    booking.event?.availableSeats ??
+                    Math.max(0, item.availableSeats - booking.tickets),
+                  ...(nextTicketClasses
+                    ? { ticketClasses: nextTicketClasses }
+                    : {}),
+                };
+              })
             );
           }}
         />
@@ -473,7 +486,12 @@ export function EventsPage() {
               <EventTicketCard
                 key={eventItem.id}
                 event={eventItem}
-                onSelectBook={(item) => setBookingEvent(item)}
+                isAdmin={isAdmin}
+                onSelectBook={(item) => {
+                  if (!isAdmin) {
+                    setBookingEvent(item);
+                  }
+                }}
               />
             ))}
           </div>

@@ -16,6 +16,7 @@ export function ProtectedRoute({ requiredRole }: ProtectedRouteProps) {
   }
 
   if (requiredRole && user.role !== requiredRole) {
+    const isAdminRequired = requiredRole === 'admin';
     return (
       <section className="mx-auto max-w-xl px-4 py-16">
         <div className="rounded-2xl border border-stone-300 dark:border-zinc-800 bg-[var(--surface-elevated)] p-8 shadow-sm">
@@ -24,19 +25,23 @@ export function ProtectedRoute({ requiredRole }: ProtectedRouteProps) {
             403 · Clearance Insufficient
           </div>
           <h1 className="mt-4 font-display text-2xl font-bold tracking-tight text-[var(--ink-primary)]">
-            Admin access required
+            {isAdminRequired
+              ? 'Admin access required'
+              : 'Standard user access required'}
           </h1>
           <p className="mt-2 text-sm leading-relaxed text-[var(--ink-muted)]">
-            Your current pass ({user.email}) is scoped to standard member
-            actions. Event management and seat allocation require an
-            administrator pass verified by the server.
+            {isAdminRequired
+              ? `Your current pass (${user.email}) is scoped to standard member actions. Event management and seat allocation require an administrator pass verified by the server.`
+              : `Administrator accounts (${user.email}) manage events in Admin Studio and cannot create or hold personal ticket bookings.`}
           </p>
           <div className="mt-6 flex flex-wrap gap-3">
             <Link
-              to="/events"
+              to={isAdminRequired ? '/events' : '/admin'}
               className="btn-ticket inline-flex items-center gap-2 rounded-xl bg-[var(--accent)] px-4 py-2.5 text-sm font-semibold text-white transition-all"
             >
-              Return to Upcoming Events
+              {isAdminRequired
+                ? 'Return to Upcoming Events'
+                : 'Open Admin Studio'}
               <span aria-hidden="true">-&gt;</span>
             </Link>
           </div>
