@@ -15,6 +15,11 @@ const envSchema = z.object({
     .string('DATABASE_URL is required')
     .trim()
     .min(1, 'DATABASE_URL cannot be empty'),
+  JWT_SECRET: z
+    .string('JWT_SECRET is required')
+    .trim()
+    .min(16, 'JWT_SECRET must be at least 16 characters long'),
+  JWT_EXPIRES_IN: z.string().trim().min(1).default('1d'),
 });
 
 export type EnvConfig = z.infer<typeof envSchema>;

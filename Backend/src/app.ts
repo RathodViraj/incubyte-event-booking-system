@@ -2,6 +2,7 @@ import cors from 'cors';
 import express, { Express, Request, Response } from 'express';
 import { errorHandler } from './middleware/errorHandler';
 import { notFoundHandler } from './middleware/notFoundHandler';
+import { createAuthRouter } from './modules/auth/auth.routes';
 
 export interface CreateAppOptions {
   corsOrigin?: string;
@@ -27,6 +28,8 @@ export function createApp(options: CreateAppOptions = {}): Express {
       timestamp: new Date().toISOString(),
     });
   });
+
+  app.use('/api/auth', createAuthRouter());
 
   if (options.mountRoutes) {
     options.mountRoutes(app);

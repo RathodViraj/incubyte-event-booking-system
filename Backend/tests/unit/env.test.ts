@@ -3,15 +3,18 @@ import { validateEnv } from '../../src/config/env';
 describe('Environment validation', () => {
   const validBase = {
     DATABASE_URL: 'postgresql://user:pass@localhost:5432/db?sslmode=require',
+    JWT_SECRET: 'super-secret-jwt-key-at-least-16-chars',
   };
 
-  it('applies defaults for NODE_ENV, PORT, and CORS_ORIGIN when omitted', () => {
+  it('applies defaults for NODE_ENV, PORT, CORS_ORIGIN, and JWT_EXPIRES_IN when omitted', () => {
     const env = validateEnv(validBase);
 
     expect(env.NODE_ENV).toBe('development');
     expect(env.PORT).toBe(5000);
     expect(env.CORS_ORIGIN).toBe('http://localhost:5173');
     expect(env.DATABASE_URL).toBe(validBase.DATABASE_URL);
+    expect(env.JWT_SECRET).toBe(validBase.JWT_SECRET);
+    expect(env.JWT_EXPIRES_IN).toBe('1d');
   });
 
   it('parses explicit valid environment variables', () => {
@@ -20,16 +23,32 @@ describe('Environment validation', () => {
       PORT: '8080',
       CORS_ORIGIN: 'https://events.example.com',
       DATABASE_URL: validBase.DATABASE_URL,
+      JWT_SECRET: validBase.JWT_SECRET,
+      JWT_EXPIRES_IN: '12h',
     });
 
     expect(env.NODE_ENV).toBe('production');
     expect(env.PORT).toBe(8080);
     expect(env.CORS_ORIGIN).toBe('https://events.example.com');
+    expect(env.JWT_EXPIRES_IN).toBe('12h');
   });
 
   it('throws when DATABASE_URL is missing or blank', () => {
-    expect(() => validateEnv({})).toThrow(/DATABASE_URL/i);
-    expect(() => validateEnv({ DATABASE_URL: '   ' })).toThrow(/DATABASE_URL/i);
+    expect(() => validateEnv({ JWT_SECRET: validBase.JWT_SECRET })).toThrow(
+      /DATABASE_URL/i
+    );
+    expect(() => validateEnv({ ...validBase, DATABASE_URL: '   ' })).toThrow(
+      /DATABASE_URL/i
+    );
+  });
+
+  it('throws when JWT_SECRET is missing or too short', () => {
+    expect(() => validateEnv({ DATABASE_URL: validBase.DATABASE_URL })).toThrow(
+      /JWT_SECRET/i
+    );
+    expect(() => validateEnv({ ...validBase, JWT_SECRET: 'short' })).toThrow(
+      /JWT_SECRET/i
+    );
   });
 
   it('throws when PORT is not a valid port number', () => {

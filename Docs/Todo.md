@@ -52,22 +52,22 @@ and the commit is pushed to the remote repository.
 
 ## 4. Authentication module
 
--   [ ] Write tests for registration behaviour and failure cases.
--   [ ] Implement registration request validation.
--   [ ] Normalize email consistently.
--   [ ] Hash passwords using bcrypt.
--   [ ] Prevent public registration from assigning the admin role.
--   [ ] Implement user creation and duplicate-email handling.
--   [ ] Ensure password hashes are never returned.
--   [ ] Write tests for login success and failure cases.
--   [ ] Implement login and password verification.
--   [ ] Issue JWTs using an environment-provided secret.
--   [ ] Implement JWT authentication middleware.
--   [ ] Test missing, malformed, invalid and expired tokens.
--   [ ] Implement role-based authorization middleware.
--   [ ] Test user access versus admin-only access.
--   [ ] Document authentication endpoints and token usage.
--   [ ] Run tests, review changes, commit and push the authentication
+-   [x] Write tests for registration behaviour and failure cases.
+-   [x] Implement registration request validation.
+-   [x] Normalize email consistently.
+-   [x] Hash passwords using bcrypt.
+-   [x] Prevent public registration from assigning the admin role.
+-   [x] Implement user creation and duplicate-email handling.
+-   [x] Ensure password hashes are never returned.
+-   [x] Write tests for login success and failure cases.
+-   [x] Implement login and password verification.
+-   [x] Issue JWTs using an environment-provided secret.
+-   [x] Implement JWT authentication middleware.
+-   [x] Test missing, malformed, invalid and expired tokens.
+-   [x] Implement role-based authorization middleware.
+-   [x] Test user access versus admin-only access.
+-   [x] Document authentication endpoints and token usage.
+-   [x] Run tests, review changes, commit and push the authentication
     module.
 
 ## 5. Event management module

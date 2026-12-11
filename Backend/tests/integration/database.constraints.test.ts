@@ -219,58 +219,56 @@ describe('Database schema models and PostgreSQL constraints', () => {
     });
 
     it('rejects zero or negative ticket quantities via CHECK constraint', async () => {
-      await Promise.all([
-        expectConstraintViolation(
-          prisma.booking.create({
-            data: {
-              userId: sharedUserId,
-              eventId: sharedEventId,
-              tickets: 0,
-              totalPrice: 0,
-            },
-          }),
-          /bookings_tickets_positive|23514/
-        ),
-        expectConstraintViolation(
-          prisma.booking.create({
-            data: {
-              userId: sharedUserId,
-              eventId: sharedEventId,
-              tickets: -2,
-              totalPrice: 0,
-            },
-          }),
-          /bookings_tickets_positive|23514/
-        ),
-      ]);
+      await expectConstraintViolation(
+        prisma.booking.create({
+          data: {
+            userId: sharedUserId,
+            eventId: sharedEventId,
+            tickets: 0,
+            totalPrice: 0,
+          },
+        }),
+        /bookings_tickets_positive|23514/
+      );
+
+      await expectConstraintViolation(
+        prisma.booking.create({
+          data: {
+            userId: sharedUserId,
+            eventId: sharedEventId,
+            tickets: -2,
+            totalPrice: 0,
+          },
+        }),
+        /bookings_tickets_positive|23514/
+      );
     });
 
     it('rejects negative total prices and invalid booking statuses', async () => {
-      await Promise.all([
-        expectConstraintViolation(
-          prisma.booking.create({
-            data: {
-              userId: sharedUserId,
-              eventId: sharedEventId,
-              tickets: 1,
-              totalPrice: -5,
-            },
-          }),
-          /bookings_total_price_non_negative|23514/
-        ),
-        expectConstraintViolation(
-          prisma.booking.create({
-            data: {
-              userId: sharedUserId,
-              eventId: sharedEventId,
-              tickets: 1,
-              totalPrice: 20,
-              status: 'pending',
-            },
-          }),
-          /bookings_status_check|23514/
-        ),
-      ]);
+      await expectConstraintViolation(
+        prisma.booking.create({
+          data: {
+            userId: sharedUserId,
+            eventId: sharedEventId,
+            tickets: 1,
+            totalPrice: -5,
+          },
+        }),
+        /bookings_total_price_non_negative|23514/
+      );
+
+      await expectConstraintViolation(
+        prisma.booking.create({
+          data: {
+            userId: sharedUserId,
+            eventId: sharedEventId,
+            tickets: 1,
+            totalPrice: 20,
+            status: 'pending',
+          },
+        }),
+        /bookings_status_check|23514/
+      );
     });
 
     it('prevents deleting an event when bookings exist (ON DELETE RESTRICT)', async () => {
