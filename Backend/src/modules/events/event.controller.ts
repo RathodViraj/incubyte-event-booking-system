@@ -120,8 +120,8 @@ export class EventController {
   ): Promise<void> => {
     try {
       const { id } = res.locals.validatedParams as EventIdParam;
-      const { seats } = req.body as AddSeatsInput;
-      const event = await this.eventService.addSeats(id, seats);
+      const { seats, ticketClassId } = req.body as AddSeatsInput;
+      const event = await this.eventService.addSeats(id, seats, ticketClassId);
       res.status(200).json({
         success: true,
         data: { event },

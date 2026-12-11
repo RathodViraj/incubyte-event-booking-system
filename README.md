@@ -2,7 +2,7 @@
 
 A full-stack Event Ticket Booking System built with Node.js, TypeScript, Express, PostgreSQL (Neon), Prisma ORM, React, Vite, and Tailwind CSS.
 
-> **Current Status:** Module 7 (Booking cancellation module) implemented and verified (pending review, commit, and push).
+> **Current Status:** Module 11 (Backend improvements: INR currency, ticket classes, GST calculation, Google Maps URL, admin booking restriction) implemented and verified.
 
 ## Project Structure
 
@@ -84,8 +84,9 @@ Available frontend scripts:
 The PostgreSQL schema ([`Backend/prisma/schema.sql`](Backend/prisma/schema.sql) and [`Backend/prisma/schema.prisma`](Backend/prisma/schema.prisma)) defines three core models:
 
 - **User (`users`)**: UUID primary key, non-empty `name` and `email`, case-insensitive unique email index (`users_email_unique` on `LOWER(email)`), `password_hash`, and `role` (`'user'` or `'admin'`).
-- **Event (`events`)**: UUID primary key, unique `event_code`, non-empty `name`, `venue`, and `category`, `event_start` timestamp, `ticket_price >= 0`, and `available_seats >= 0`.
-- **Booking (`bookings`)**: UUID primary key, `user_id` and `event_id` foreign keys, `tickets > 0`, `total_price >= 0`, `booked_at` timestamp, and `status` (`'confirmed'` or `'cancelled'`).
+- **Event (`events`)**: UUID primary key, unique `event_code`, non-empty `name`, `venue`, and `category`, `event_start` timestamp, optional `google_maps_url`, `gst_rate` (`0`–`100`), `currency = 'INR'`, `ticket_price >= 0`, and `available_seats >= 0`.
+- **TicketClass (`ticket_classes`)**: UUID primary key, `event_id` foreign key (`ON DELETE CASCADE`), non-empty name (case-insensitive unique per event), `price >= 0`, `available_seats >= 0`, `currency = 'INR'`, and PostgreSQL trigger enforcing `1`–`10` classes per event.
+- **Booking (`bookings`)**: UUID primary key, `user_id`, `event_id`, and optional `ticket_class_id` foreign keys (`ON DELETE RESTRICT`), `ticket_class_name`, `tickets > 0`, `unit_price`, `base_amount`, `gst_rate`, `gst_amount`, `total_price`, `currency = 'INR'`, `booked_at` timestamp, and `status` (`'confirmed'` or `'cancelled'`).
 
 ### Safe Event-Deletion Policy
 
@@ -164,12 +165,16 @@ Creates a new upcoming event.
     "venue": "Grand Convention Hall",
     "category": "conference",
     "eventStart": "2027-05-15T18:00:00.000Z",
-    "ticketPrice": 99.5,
-    "availableSeats": 200
+    "googleMapsUrl": "https://maps.google.com/?q=Grand+Convention+Hall",
+    "gstRate": 18,
+    "ticketClasses": [
+      { "name": "Standard", "price": 999, "availableSeats": 150 },
+      { "name": "VIP", "price": 2499, "availableSeats": 50 }
+    ]
   }
   ```
-- **Validation**: Non-empty `eventCode` (max 50), `name` (max 200), `venue` (max 255), `category` (max 100); valid future ISO 8601 `eventStart`; `ticketPrice >= 0`; integer `availableSeats >= 0`.
-- **Success (`201 Created`)**: `{ "success": true, "data": { "event": { ... } } }`.
+- **Validation**: Non-empty `eventCode` (max 50), `name` (max 200), `venue` (max 255), `category` (max 100); valid future ISO 8601 `eventStart`; optional valid Google Maps URL (`googleMapsUrl`, max 1000); `gstRate` between `0` and `100` (default `0`); `1`–`10` unique `ticketClasses` per event (or legacy `ticketPrice >= 0` + integer `availableSeats >= 0`, normalized to a `General` class). All monetary values use `INR`.
+- **Success (`201 Created`)**: `{ "success": true, "data": { "event": { ... "currency": "INR", "gstRate": 18, "googleMapsUrl": "...", "ticketClasses": [ ... ] } } }`.
 - **Errors**: `401` (`20001`/`20002`/`20003`), `403` (`20007` `ADMIN_ONLY_ROUTE`), `400` (`40006` `INVALID_EVENT_DATE`), `409` (`40002` `EVENT_CODE_ALREADY_EXISTS`), `422` (`10008` `VALIDATION_ERROR`).
 
 ### `GET /api/events` (Authenticated)
@@ -199,10 +204,10 @@ Searches upcoming events (`eventStart > now`) using optional query parameters an
 
 ### `PUT /api/events/:id` (Admin only)
 
-Updates one or more event fields (`eventCode`, `name`, `venue`, `category`, `eventStart`, `ticketPrice`, `availableSeats`). Retaining the event's existing `eventCode` is allowed; changing to another event's code is rejected.
+Updates one or more event fields (`eventCode`, `name`, `venue`, `category`, `eventStart`, `googleMapsUrl` — set `null` or `""` to remove, `gstRate`, `ticketClasses`, `ticketPrice`, `availableSeats`). Retaining the event's existing `eventCode` is allowed; changing to another event's code is rejected. Removing a ticket class with existing bookings is rejected with `409` (`40008` `TICKET_CLASS_HAS_BOOKINGS`).
 
 - **Success (`200 OK`)**: `{ "success": true, "data": { "event": { ... } } }`.
-- **Errors**: `404` (`40001` `EVENT_NOT_FOUND`), `409` (`40002` `EVENT_CODE_ALREADY_EXISTS`), `400` (`40006` `INVALID_EVENT_DATE`), `422` (`10008` `VALIDATION_ERROR`).
+- **Errors**: `404` (`40001` `EVENT_NOT_FOUND`, `40007` `TICKET_CLASS_NOT_FOUND`), `409` (`40002` `EVENT_CODE_ALREADY_EXISTS`, `40008` `TICKET_CLASS_HAS_BOOKINGS`), `400` (`40006` `INVALID_EVENT_DATE`), `422` (`10008` `VALIDATION_ERROR`).
 
 ### `DELETE /api/events/:id` (Admin only)
 
@@ -213,26 +218,26 @@ Deletes an event that has no existing bookings.
 
 ### `POST /api/events/:id/add-seats` (Admin only)
 
-Atomically adds seats to an event.
+Atomically adds seats to an event (and to the specified `ticketClassId` or primary ticket class).
 
-- **Request Body**: `{ "seats": 50 }` (integer `>= 1`).
+- **Request Body**: `{ "seats": 50, "ticketClassId": "<optional-uuid>" }` (`seats` integer `>= 1`).
 - **Success (`200 OK`)**: `{ "success": true, "data": { "event": { ... } } }`.
-- **Errors**: `404` (`40001` `EVENT_NOT_FOUND`), `422` (`10008` `VALIDATION_ERROR`).
+- **Errors**: `404` (`40001` `EVENT_NOT_FOUND`, `40007` `TICKET_CLASS_NOT_FOUND`), `422` (`10008` `VALIDATION_ERROR`).
 
 ## Booking Endpoints
 
 All booking endpoints require a valid Bearer JWT (`Authorization: Bearer <jwt>`).
 
-### `POST /api/events/:id/book` (Authenticated)
+### `POST /api/events/:id/book` (Standard User Only)
 
-Atomically books tickets for an upcoming event inside a PostgreSQL transaction using row-level locking (`SELECT ... FOR UPDATE`) to prevent overselling under concurrent requests.
+Atomically books tickets for an upcoming event and selected ticket class inside a PostgreSQL transaction using row-level locking (`SELECT ... FOR UPDATE`) to prevent overselling under concurrent requests. Admin accounts are rejected with `403` (`20006` `FORBIDDEN`).
 
-- **Request Body**: `{ "tickets": 2 }` (positive whole integer between `1` and `10`).
+- **Request Body**: `{ "tickets": 2, "ticketClassId": "<uuid>" }` (`tickets` positive whole integer between `1` and `10`; `ticketClassId` is required when the event has multiple ticket classes).
 - **Behavior**:
-  - Rejects past/already-started events (`400` `40004` `EVENT_ALREADY_STARTED`), sold-out events (`409` `40005` `EVENT_SOLD_OUT`), and requests exceeding `availableSeats` (`409` `50002` `INSUFFICIENT_SEATS`).
-  - Decrements `events.available_seats` and inserts the `bookings` row with `status = 'confirmed'` and `totalPrice = ticketPrice * tickets` (snapshotted at booking time) in the same transaction.
-- **Success (`201 Created`)**: `{ "success": true, "data": { "booking": { "id", "userId", "eventId", "tickets", "totalPrice", "status", "bookedAt", "updatedAt", "event": { ... } } } }`.
-- **Errors**: `401` (`20001`/`20002`/`20003`), `404` (`40001` `EVENT_NOT_FOUND`), `400` (`40004` `EVENT_ALREADY_STARTED`), `409` (`40005` `EVENT_SOLD_OUT`, `50002` `INSUFFICIENT_SEATS`), `422` (`10008` `VALIDATION_ERROR`).
+  - Rejects admin accounts (`403` `20006` `FORBIDDEN`), past/already-started events (`400` `40004` `EVENT_ALREADY_STARTED`), sold-out classes/events (`409` `40005` `EVENT_SOLD_OUT`), and requests exceeding class `availableSeats` (`409` `50002` `INSUFFICIENT_SEATS`).
+  - Computes decimal-safe INR breakdown (`baseAmount`, `gstRate`, `gstAmount`, `totalPrice`) using `PricingService`, decrements both `ticket_classes.available_seats` and `events.available_seats`, and snapshots the pricing breakdown onto the `bookings` row in the same transaction.
+- **Success (`201 Created`)**: `{ "success": true, "data": { "booking": { "id", "userId", "eventId", "ticketClassId", "ticketClassName", "tickets", "unitPrice", "baseAmount", "gstRate", "gstAmount", "totalPrice", "currency": "INR", "status", "bookedAt", "updatedAt", "event": { ... } } } }`.
+- **Errors**: `401` (`20001`/`20002`/`20003`), `403` (`20006` `FORBIDDEN`), `404` (`40001` `EVENT_NOT_FOUND`, `40007` `TICKET_CLASS_NOT_FOUND`), `400` (`40004` `EVENT_ALREADY_STARTED`, `50007` `TICKET_CLASS_REQUIRED`), `409` (`40005` `EVENT_SOLD_OUT`, `50002` `INSUFFICIENT_SEATS`), `422` (`10008` `VALIDATION_ERROR`).
 
 ### `GET /api/bookings/me` (Authenticated)
 

@@ -20,6 +20,7 @@ export const bookTicketsSchema = z.object({
       MAX_TICKETS_PER_BOOKING,
       `Ticket count cannot exceed ${MAX_TICKETS_PER_BOOKING}`
     ),
+  ticketClassId: z.string().uuid('Invalid ticket class ID').optional(),
 });
 
 export type BookingIdParam = z.infer<typeof bookingIdParamSchema>;

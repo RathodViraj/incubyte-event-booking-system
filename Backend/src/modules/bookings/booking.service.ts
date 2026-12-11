@@ -1,4 +1,5 @@
 import { ERRORS } from '../../errors';
+import { UserRole } from '../users/user.types';
 import { IBookingRepository } from './booking.repository';
 import {
   BookingWithEventEntity,
@@ -15,8 +16,14 @@ export class BookingService {
   async bookTickets(
     userId: string,
     eventId: string,
-    tickets: number
+    tickets: number,
+    ticketClassId?: string,
+    userRole: UserRole = 'user'
   ): Promise<BookingWithEventEntity> {
+    if (userRole === 'admin') {
+      throw ERRORS.FORBIDDEN;
+    }
+
     if (
       !Number.isInteger(tickets) ||
       tickets < MIN_TICKETS_PER_BOOKING ||
@@ -29,6 +36,7 @@ export class BookingService {
       userId,
       eventId,
       tickets,
+      ...(ticketClassId !== undefined ? { ticketClassId } : {}),
       now: this.nowProvider(),
     });
   }

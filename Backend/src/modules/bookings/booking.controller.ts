@@ -19,12 +19,14 @@ export class BookingController {
       }
 
       const { id: eventId } = res.locals.validatedParams as EventIdParam;
-      const { tickets } = req.body as BookTicketsInput;
+      const { tickets, ticketClassId } = req.body as BookTicketsInput;
 
       const booking = await this.bookingService.bookTickets(
         req.user.id,
         eventId,
-        tickets
+        tickets,
+        ticketClassId,
+        req.user.role
       );
 
       res.status(201).json({

@@ -299,4 +299,139 @@ describe('Database schema models and PostgreSQL constraints', () => {
       expect(found).toBeNull();
     });
   });
+
+  describe('TicketClass model, GST, INR currency, and max-10 trigger constraints', () => {
+    it('enforces valid GST rate (0..100) and INR currency on events', async () => {
+      await expectConstraintViolation(
+        prisma.event.create({
+          data: {
+            eventCode: `GST-LOW-${uniqueSuffix()}`,
+            name: 'Invalid GST Low',
+            venue: 'Hall',
+            category: 'conference',
+            eventStart: new Date(Date.now() + 86400000),
+            ticketPrice: 100,
+            availableSeats: 10,
+            gstRate: -1,
+          },
+        }),
+        /events_gst_rate_range|23514/
+      );
+
+      await expectConstraintViolation(
+        prisma.event.create({
+          data: {
+            eventCode: `GST-HIGH-${uniqueSuffix()}`,
+            name: 'Invalid GST High',
+            venue: 'Hall',
+            category: 'conference',
+            eventStart: new Date(Date.now() + 86400000),
+            ticketPrice: 100,
+            availableSeats: 10,
+            gstRate: 100.01,
+          },
+        }),
+        /events_gst_rate_range|23514/
+      );
+
+      await expectConstraintViolation(
+        prisma.event.create({
+          data: {
+            eventCode: `CUR-${uniqueSuffix()}`,
+            name: 'Non INR Event',
+            venue: 'Hall',
+            category: 'conference',
+            eventStart: new Date(Date.now() + 86400000),
+            ticketPrice: 100,
+            availableSeats: 10,
+            currency: 'USD',
+          },
+        }),
+        /events_currency_inr|23514/
+      );
+    });
+
+    it('enforces unique ticket class names per event case-insensitively and max 10 ticket classes trigger', async () => {
+      const event = await createTestEvent();
+
+      await prisma.ticketClass.create({
+        data: {
+          eventId: event.id,
+          name: 'VIP',
+          price: 1500,
+          availableSeats: 20,
+        },
+      });
+
+      await expectConstraintViolation(
+        prisma.ticketClass.create({
+          data: {
+            eventId: event.id,
+            name: 'vip',
+            price: 1600,
+            availableSeats: 10,
+          },
+        }),
+        /P2002|ticket_classes_event_name_unique/
+      );
+
+      for (let i = 2; i <= 10; i += 1) {
+        await prisma.ticketClass.create({
+          data: {
+            eventId: event.id,
+            name: `Tier ${i}`,
+            price: 100 * i,
+            availableSeats: 10,
+          },
+        });
+      }
+
+      await expectConstraintViolation(
+        prisma.ticketClass.create({
+          data: {
+            eventId: event.id,
+            name: 'Tier 11',
+            price: 1100,
+            availableSeats: 10,
+          },
+        }),
+        /ticket_classes_max_10_per_event|23514|cannot have more than 10 ticket classes/
+      );
+    });
+
+    it('prevents deleting a ticket class when bookings reference it (ON DELETE RESTRICT)', async () => {
+      const user = await createTestUser();
+      const event = await createTestEvent();
+      const ticketClass = await prisma.ticketClass.create({
+        data: {
+          eventId: event.id,
+          name: 'Gold',
+          price: 500,
+          availableSeats: 10,
+        },
+      });
+
+      const booking = await prisma.booking.create({
+        data: {
+          userId: user.id,
+          eventId: event.id,
+          ticketClassId: ticketClass.id,
+          ticketClassName: ticketClass.name,
+          tickets: 2,
+          unitPrice: 500,
+          baseAmount: 1000,
+          gstRate: 18,
+          gstAmount: 180,
+          totalPrice: 1180,
+          currency: 'INR',
+        },
+      });
+      createdBookingIds.push(booking.id);
+
+      await expectConstraintViolation(
+        prisma.ticketClass.delete({ where: { id: ticketClass.id } }),
+        /P2003|23503|bookings_ticket_class_fk/
+      );
+    });
+  });
 });

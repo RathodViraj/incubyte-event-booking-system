@@ -17,8 +17,15 @@ describe('BookingService (unit)', () => {
     id: bookingId,
     userId,
     eventId,
+    ticketClassId: '44444444-4444-4444-8444-444444444444',
+    ticketClassName: 'VIP',
     tickets: 3,
-    totalPrice: 149.97,
+    unitPrice: 49.99,
+    baseAmount: 149.97,
+    gstRate: 18,
+    gstAmount: 26.99,
+    totalPrice: 176.96,
+    currency: 'INR',
     status: 'confirmed',
     bookedAt: fixedNow,
     updatedAt: fixedNow,
@@ -29,6 +36,9 @@ describe('BookingService (unit)', () => {
       venue: 'Grand Hall',
       category: 'conference',
       eventStart: futureDate,
+      googleMapsUrl: null,
+      gstRate: 18,
+      currency: 'INR',
       ticketPrice: 49.99,
       availableSeats: 97,
     },
@@ -45,20 +55,35 @@ describe('BookingService (unit)', () => {
   });
 
   describe('bookTickets', () => {
-    it('delegates atomic booking creation with userId, eventId, tickets, and current timestamp', async () => {
+    it('delegates atomic booking creation with userId, eventId, tickets, ticketClassId, and current timestamp', async () => {
       mockBookingRepository.createBookingAtomic.mockResolvedValue(
         sampleBooking
       );
 
-      const result = await bookingService.bookTickets(userId, eventId, 3);
+      const result = await bookingService.bookTickets(
+        userId,
+        eventId,
+        3,
+        '44444444-4444-4444-8444-444444444444',
+        'user'
+      );
 
       expect(mockBookingRepository.createBookingAtomic).toHaveBeenCalledWith({
         userId,
         eventId,
         tickets: 3,
+        ticketClassId: '44444444-4444-4444-8444-444444444444',
         now: fixedNow,
       });
       expect(result).toEqual(sampleBooking);
+    });
+
+    it('prevents admin accounts from booking tickets at the service level with FORBIDDEN', async () => {
+      await expect(
+        bookingService.bookTickets(userId, eventId, 2, undefined, 'admin')
+      ).rejects.toBe(ERRORS.FORBIDDEN);
+
+      expect(mockBookingRepository.createBookingAtomic).not.toHaveBeenCalled();
     });
 
     it('rejects zero, negative, above-max (> 10), fractional, and non-finite ticket counts with INVALID_TICKET_COUNT', async () => {

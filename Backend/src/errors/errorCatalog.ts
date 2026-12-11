@@ -91,6 +91,16 @@ export const ERRORS = {
     40006,
     400
   ),
+  TICKET_CLASS_NOT_FOUND: new RequestError(
+    'Ticket class not found for this event',
+    40007,
+    404
+  ),
+  TICKET_CLASS_HAS_BOOKINGS: new RequestError(
+    'Cannot remove a ticket class with existing bookings',
+    40008,
+    409
+  ),
 
   // Booking (5xxxx)
   BOOKING_NOT_FOUND: new RequestError('Booking not found', 50001, 404),
@@ -118,6 +128,11 @@ export const ERRORS = {
     'Only the booking owner can perform this action',
     50006,
     403
+  ),
+  TICKET_CLASS_REQUIRED: new RequestError(
+    'Please select a ticket class for this event',
+    50007,
+    400
   ),
 } as const;
 

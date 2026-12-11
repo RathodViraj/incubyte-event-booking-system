@@ -18,8 +18,23 @@ describe('EventService (unit)', () => {
     venue: 'Main Hall',
     category: 'conference',
     eventStart: futureDate,
+    googleMapsUrl: null,
+    gstRate: 0,
+    currency: 'INR',
     ticketPrice: 75,
     availableSeats: 120,
+    ticketClasses: [
+      {
+        id: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',
+        eventId: '11111111-1111-4111-8111-111111111111',
+        name: 'General',
+        price: 75,
+        availableSeats: 120,
+        currency: 'INR',
+        createdAt: fixedNow,
+        updatedAt: fixedNow,
+      },
+    ],
     createdAt: fixedNow,
     updatedAt: fixedNow,
   };
@@ -269,6 +284,25 @@ describe('EventService (unit)', () => {
       expect(mockEventRepository.addSeats).toHaveBeenCalledWith(
         sampleEvent.id,
         50
+      );
+      expect(result).toEqual(updatedEvent);
+    });
+
+    it('adds seats to a specific ticketClassId when provided', async () => {
+      const ticketClassId = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
+      const updatedEvent = { ...sampleEvent, availableSeats: 145 };
+      mockEventRepository.addSeats.mockResolvedValue(updatedEvent);
+
+      const result = await eventService.addSeats(
+        sampleEvent.id,
+        25,
+        ticketClassId
+      );
+
+      expect(mockEventRepository.addSeats).toHaveBeenCalledWith(
+        sampleEvent.id,
+        25,
+        ticketClassId
       );
       expect(result).toEqual(updatedEvent);
     });

@@ -23,8 +23,23 @@ describe('Event routes, auth/admin protection, validation & error responses (uni
     venue: 'City Arena',
     category: 'concert',
     eventStart: futureDate,
+    googleMapsUrl: 'https://maps.google.com/?q=City+Arena',
+    gstRate: 18,
+    currency: 'INR',
     ticketPrice: 49.99,
     availableSeats: 100,
+    ticketClasses: [
+      {
+        id: 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb',
+        eventId,
+        name: 'General',
+        price: 49.99,
+        availableSeats: 100,
+        currency: 'INR',
+        createdAt: new Date('2026-12-11T00:00:00.000Z'),
+        updatedAt: new Date('2026-12-11T00:00:00.000Z'),
+      },
+    ],
     createdAt: new Date('2026-12-11T00:00:00.000Z'),
     updatedAt: new Date('2026-12-11T00:00:00.000Z'),
   };

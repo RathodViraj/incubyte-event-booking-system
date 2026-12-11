@@ -192,47 +192,47 @@ and the commit is pushed to the remote repository.
 
 ### Backend
 
-- [ ] Update monetary value handling to consistently use INR.
-- [ ] Ensure monetary calculations use decimal-safe types.
-- [ ] Prevent admin accounts from booking tickets.
-- [ ] Enforce admin booking restrictions at the backend API/service level.
-- [ ] Add tests to verify that admin accounts cannot create bookings.
-- [ ] Introduce ticket classes for events.
-- [ ] Allow a minimum of 1 and maximum of 10 ticket classes per event.
-- [ ] Define ticket class fields, including class name, ticket price and
+- [x] Update monetary value handling to consistently use INR.
+- [x] Ensure monetary calculations use decimal-safe types.
+- [x] Prevent admin accounts from booking tickets.
+- [x] Enforce admin booking restrictions at the backend API/service level.
+- [x] Add tests to verify that admin accounts cannot create bookings.
+- [x] Introduce ticket classes for events.
+- [x] Allow a minimum of 1 and maximum of 10 ticket classes per event.
+- [x] Define ticket class fields, including class name, ticket price and
     available seats.
-- [ ] Validate ticket class names, prices and available seat quantities.
-- [ ] Maintain seat availability separately for each ticket class.
-- [ ] Update booking logic to accept a selected ticket class.
-- [ ] Update cancellation logic to restore seats to the correct ticket
+- [x] Validate ticket class names, prices and available seat quantities.
+- [x] Maintain seat availability separately for each ticket class.
+- [x] Update booking logic to accept a selected ticket class.
+- [x] Update cancellation logic to restore seats to the correct ticket
     class.
-- [ ] Add database constraints and validation for ticket class limits.
-- [ ] Add an optional Google Maps URL field to events.
-- [ ] Validate the optional Google Maps URL.
-- [ ] Allow the venue map link to be added, updated or removed when
+- [x] Add database constraints and validation for ticket class limits.
+- [x] Add an optional Google Maps URL field to events.
+- [x] Validate the optional Google Maps URL.
+- [x] Allow the venue map link to be added, updated or removed when
     updating an event.
-- [ ] Return the map URL in event details API responses.
-- [ ] Add a manually configurable GST rate to events.
-- [ ] Allow admins to configure the GST percentage during event
+- [x] Return the map URL in event details API responses.
+- [x] Add a manually configurable GST rate to events.
+- [x] Allow admins to configure the GST percentage during event
     creation and update.
-- [ ] Validate GST rate input.
-- [ ] Implement a reusable pricing calculation service.
-- [ ] Calculate base amount, GST amount and final payable amount.
-- [ ] Calculate GST using the selected ticket class price and booking
+- [x] Validate GST rate input.
+- [x] Implement a reusable pricing calculation service.
+- [x] Calculate base amount, GST amount and final payable amount.
+- [x] Calculate GST using the selected ticket class price and booking
     quantity.
-- [ ] Store the GST rate and calculated amounts as a booking snapshot.
-- [ ] Ensure existing bookings retain their original GST calculation
+- [x] Store the GST rate and calculated amounts as a booking snapshot.
+- [x] Ensure existing bookings retain their original GST calculation
     when an event's GST rate changes.
-- [ ] Return the complete pricing breakdown in booking API responses.
-- [ ] Ensure GST calculation, booking creation and seat deduction happen
+- [x] Return the complete pricing breakdown in booking API responses.
+- [x] Ensure GST calculation, booking creation and seat deduction happen
     within the same database transaction.
-- [ ] Add tests for different GST rates and ticket quantities.
-- [ ] Add tests for decimal precision and rounding.
-- [ ] Add tests for GST snapshot behaviour after an event's GST rate
+- [x] Add tests for different GST rates and ticket quantities.
+- [x] Add tests for decimal precision and rounding.
+- [x] Add tests for GST snapshot behaviour after an event's GST rate
     changes.
-- [ ] Add tests for ticket class availability and cancellation.
-- [ ] Add tests for optional Google Maps URL validation.
-- [ ] Run tests, review changes, commit and push the backend improvements
+- [x] Add tests for ticket class availability and cancellation.
+- [x] Add tests for optional Google Maps URL validation.
+- [x] Run tests, review changes, commit and push the backend improvements
     module.
 
 ### Frontend

@@ -17,13 +17,21 @@ describe('Booking routes, auth protection, validation & error responses (unit)',
 
   let mockBookingRepository: jest.Mocked<IBookingRepository>;
   let userToken: string;
+  let adminToken: string;
 
   const sampleBooking: BookingWithEventEntity = {
     id: bookingId,
     userId,
     eventId,
+    ticketClassId: '44444444-4444-4444-8444-444444444444',
+    ticketClassName: 'General',
     tickets: 2,
-    totalPrice: 100,
+    unitPrice: 50,
+    baseAmount: 100,
+    gstRate: 18,
+    gstAmount: 18,
+    totalPrice: 118,
+    currency: 'INR',
     status: 'confirmed',
     bookedAt: fixedNow,
     updatedAt: fixedNow,
@@ -34,6 +42,9 @@ describe('Booking routes, auth protection, validation & error responses (unit)',
       venue: 'Arena',
       category: 'concert',
       eventStart: futureDate,
+      googleMapsUrl: 'https://maps.google.com/?q=Arena',
+      gstRate: 18,
+      currency: 'INR',
       ticketPrice: 50,
       availableSeats: 48,
     },
@@ -51,6 +62,15 @@ describe('Booking routes, auth protection, validation & error responses (unit)',
     process.env.JWT_SECRET = testSecret;
     userToken = jwt.sign(
       { sub: userId, email: 'user@example.com', role: 'user' },
+      testSecret,
+      { expiresIn: '1h' }
+    );
+    adminToken = jwt.sign(
+      {
+        sub: '99999999-9999-4999-8999-999999999999',
+        email: 'admin@example.com',
+        role: 'admin',
+      },
       testSecret,
       { expiresIn: '1h' }
     );
@@ -74,6 +94,19 @@ describe('Booking routes, auth protection, validation & error responses (unit)',
     const meRes = await request(app).get('/api/bookings/me');
     expect(meRes.status).toBe(401);
     expect(meRes.body.error.code).toBe(ERRORS.NO_TOKEN_PROVIDED.errorCode);
+  });
+
+  it('prevents admin accounts from booking tickets with 403 FORBIDDEN', async () => {
+    const app = buildTestApp();
+
+    const res = await request(app)
+      .post(`/api/events/${eventId}/book`)
+      .set('Authorization', `Bearer ${adminToken}`)
+      .send({ tickets: 2 });
+
+    expect(res.status).toBe(403);
+    expect(res.body.error.code).toBe(ERRORS.FORBIDDEN.errorCode);
+    expect(mockBookingRepository.createBookingAtomic).not.toHaveBeenCalled();
   });
 
   it('rejects invalid event IDs and invalid ticket counts with 422 VALIDATION_ERROR', async () => {
@@ -120,8 +153,15 @@ describe('Booking routes, auth protection, validation & error responses (unit)',
       id: bookingId,
       userId,
       eventId,
+      ticketClassId: '44444444-4444-4444-8444-444444444444',
+      ticketClassName: 'General',
       tickets: 2,
-      totalPrice: 100,
+      unitPrice: 50,
+      baseAmount: 100,
+      gstRate: 18,
+      gstAmount: 18,
+      totalPrice: 118,
+      currency: 'INR',
       status: 'confirmed',
       event: {
         id: eventId,

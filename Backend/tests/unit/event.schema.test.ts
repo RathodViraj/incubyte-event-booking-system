@@ -112,6 +112,118 @@ describe('Event validation schemas (unit)', () => {
         }).success
       ).toBe(false);
     });
+
+    it('accepts valid ticketClasses (1..10), gstRate, and optional googleMapsUrl', () => {
+      const result = createEventSchema.safeParse({
+        eventCode: 'FEST-2027',
+        name: 'Music Fest',
+        venue: 'Open Grounds',
+        category: 'concert',
+        eventStart: '2027-05-15T18:00:00.000Z',
+        gstRate: 18,
+        googleMapsUrl: 'https://maps.google.com/?q=Mumbai',
+        ticketClasses: [
+          { name: 'Silver', price: 499, availableSeats: 100 },
+          { name: 'VIP', price: 1499, availableSeats: 20 },
+        ],
+      });
+
+      expect(result.success).toBe(true);
+      if (result.success) {
+        expect(result.data.gstRate).toBe(18);
+        expect(result.data.googleMapsUrl).toBe(
+          'https://maps.google.com/?q=Mumbai'
+        );
+        expect(result.data.ticketClasses).toHaveLength(2);
+        expect(result.data.ticketPrice).toBe(499);
+        expect(result.data.availableSeats).toBe(120);
+      }
+    });
+
+    it('accepts maps.app.goo.gl and www.google.com/maps URLs and treats empty googleMapsUrl as null', () => {
+      expect(
+        createEventSchema.safeParse({
+          ...validPayload,
+          googleMapsUrl: 'https://maps.app.goo.gl/xyz123',
+        }).success
+      ).toBe(true);
+
+      const wwwResult = createEventSchema.safeParse({
+        ...validPayload,
+        googleMapsUrl: 'https://www.google.com/maps/place/Pune',
+      });
+      expect(wwwResult.success).toBe(true);
+
+      const emptyResult = createEventSchema.safeParse({
+        ...validPayload,
+        googleMapsUrl: '   ',
+      });
+      expect(emptyResult.success).toBe(true);
+      if (emptyResult.success) {
+        expect(emptyResult.data.googleMapsUrl).toBeNull();
+      }
+    });
+
+    it('rejects invalid googleMapsUrl values and out-of-range gstRate', () => {
+      expect(
+        createEventSchema.safeParse({
+          ...validPayload,
+          googleMapsUrl: 'not-a-url',
+        }).success
+      ).toBe(false);
+      expect(
+        createEventSchema.safeParse({
+          ...validPayload,
+          googleMapsUrl: 'https://evil.example.com/maps',
+        }).success
+      ).toBe(false);
+      expect(
+        createEventSchema.safeParse({
+          ...validPayload,
+          googleMapsUrl: 'javascript:alert(1)',
+        }).success
+      ).toBe(false);
+      expect(
+        createEventSchema.safeParse({ ...validPayload, gstRate: -1 }).success
+      ).toBe(false);
+      expect(
+        createEventSchema.safeParse({ ...validPayload, gstRate: 100.5 }).success
+      ).toBe(false);
+    });
+
+    it('rejects 0 or >10 ticketClasses and duplicate ticket class names case-insensitively', () => {
+      const base = {
+        eventCode: 'TC-2027',
+        name: 'Tiered Event',
+        venue: 'Hall',
+        category: 'conference',
+        eventStart: '2027-05-15T18:00:00.000Z',
+      };
+
+      expect(
+        createEventSchema.safeParse({ ...base, ticketClasses: [] }).success
+      ).toBe(false);
+
+      const elevenClasses = Array.from({ length: 11 }, (_, idx) => ({
+        name: `Tier ${idx + 1}`,
+        price: 100,
+        availableSeats: 10,
+      }));
+      expect(
+        createEventSchema.safeParse({ ...base, ticketClasses: elevenClasses })
+          .success
+      ).toBe(false);
+
+      expect(
+        createEventSchema.safeParse({
+          ...base,
+          ticketClasses: [
+            { name: 'VIP', price: 1000, availableSeats: 10 },
+            { name: 'vip', price: 1200, availableSeats: 5 },
+          ],
+        }).success
+      ).toBe(false);
+    });
   });
 
   describe('updateEventSchema', () => {
@@ -141,6 +253,26 @@ describe('Event validation schemas (unit)', () => {
       expect(updateEventSchema.safeParse({ availableSeats: 3.5 }).success).toBe(
         false
       );
+    });
+
+    it('allows adding, updating, or removing googleMapsUrl and updating gstRate', () => {
+      const clearMap = updateEventSchema.safeParse({ googleMapsUrl: null });
+      expect(clearMap.success).toBe(true);
+      if (clearMap.success) {
+        expect(clearMap.data.googleMapsUrl).toBeNull();
+      }
+
+      const emptyMap = updateEventSchema.safeParse({ googleMapsUrl: '' });
+      expect(emptyMap.success).toBe(true);
+      if (emptyMap.success) {
+        expect(emptyMap.data.googleMapsUrl).toBeNull();
+      }
+
+      const updateMapAndGst = updateEventSchema.safeParse({
+        googleMapsUrl: 'https://maps.google.com/?q=Bengaluru',
+        gstRate: 12.5,
+      });
+      expect(updateMapAndGst.success).toBe(true);
     });
   });
 

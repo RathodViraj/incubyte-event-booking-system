@@ -1,6 +1,7 @@
 import { Booking, Event, Prisma, PrismaClient } from '@prisma/client';
 import defaultPrisma from '../../config/database';
 import { ERRORS } from '../../errors';
+import { DEFAULT_CURRENCY, PricingService } from '../pricing/pricing.service';
 import {
   BookingStatus,
   BookingWithEventEntity,
@@ -21,7 +22,15 @@ export interface IBookingRepository {
 interface LockedEventRow {
   id: string;
   event_start: Date;
+  gst_rate: Prisma.Decimal | string | number;
   ticket_price: Prisma.Decimal | string | number;
+  available_seats: number;
+}
+
+interface LockedTicketClassRow {
+  id: string;
+  name: string;
+  price: Prisma.Decimal | string | number;
   available_seats: number;
 }
 
@@ -29,6 +38,7 @@ interface LockedBookingRow {
   id: string;
   user_id: string;
   event_id: string;
+  ticket_class_id: string | null;
   tickets: number;
   status: string;
 }
@@ -46,8 +56,15 @@ function mapPrismaBookingWithEvent(
     id: booking.id,
     userId: booking.userId,
     eventId: booking.eventId,
+    ticketClassId: booking.ticketClassId,
+    ticketClassName: booking.ticketClassName,
     tickets: booking.tickets,
+    unitPrice: Number(booking.unitPrice),
+    baseAmount: Number(booking.baseAmount),
+    gstRate: Number(booking.gstRate),
+    gstAmount: Number(booking.gstAmount),
     totalPrice: Number(booking.totalPrice),
+    currency: DEFAULT_CURRENCY,
     status: booking.status as BookingStatus,
     bookedAt: booking.bookedAt,
     updatedAt: booking.updatedAt,
@@ -58,6 +75,9 @@ function mapPrismaBookingWithEvent(
       venue: event.venue,
       category: event.category,
       eventStart: event.eventStart,
+      googleMapsUrl: event.googleMapsUrl,
+      gstRate: Number(event.gstRate),
+      currency: DEFAULT_CURRENCY,
       ticketPrice: Number(event.ticketPrice),
       availableSeats: event.availableSeats,
     },
@@ -65,7 +85,10 @@ function mapPrismaBookingWithEvent(
 }
 
 export class PrismaBookingRepository implements IBookingRepository {
-  constructor(private readonly prisma: PrismaClient = defaultPrisma) {}
+  constructor(
+    private readonly prisma: PrismaClient = defaultPrisma,
+    private readonly pricingService: PricingService = new PricingService()
+  ) {}
 
   async createBookingAtomic(
     input: CreateBookingAtomicInput
@@ -76,7 +99,7 @@ export class PrismaBookingRepository implements IBookingRepository {
           // Lock the target event row so concurrent booking transactions serialize
           // and evaluate seat availability against the latest committed state.
           const lockedEvents = await tx.$queryRaw<LockedEventRow[]>`
-            SELECT id, event_start, ticket_price, available_seats
+            SELECT id, event_start, gst_rate, ticket_price, available_seats
             FROM events
             WHERE id = ${input.eventId}::uuid
             FOR UPDATE
@@ -93,7 +116,31 @@ export class PrismaBookingRepository implements IBookingRepository {
             throw ERRORS.EVENT_ALREADY_STARTED;
           }
 
-          const availableSeats = Number(lockedEvent.available_seats);
+          const lockedClasses = await tx.$queryRaw<LockedTicketClassRow[]>`
+            SELECT id, name, price, available_seats
+            FROM ticket_classes
+            WHERE event_id = ${input.eventId}::uuid
+            ORDER BY price ASC, created_at ASC
+            FOR UPDATE
+          `;
+
+          let selectedClass: LockedTicketClassRow | null = null;
+          if (input.ticketClassId !== undefined) {
+            selectedClass =
+              lockedClasses.find((tc) => tc.id === input.ticketClassId) ?? null;
+            if (!selectedClass) {
+              throw ERRORS.TICKET_CLASS_NOT_FOUND;
+            }
+          } else if (lockedClasses.length === 1) {
+            selectedClass = lockedClasses[0];
+          } else if (lockedClasses.length > 1) {
+            throw ERRORS.TICKET_CLASS_REQUIRED;
+          }
+
+          const availableSeats = selectedClass
+            ? Number(selectedClass.available_seats)
+            : Number(lockedEvent.available_seats);
+
           if (availableSeats === 0) {
             throw ERRORS.EVENT_SOLD_OUT;
           }
@@ -102,10 +149,25 @@ export class PrismaBookingRepository implements IBookingRepository {
             throw ERRORS.INSUFFICIENT_SEATS;
           }
 
-          const unitPrice = new Prisma.Decimal(
-            lockedEvent.ticket_price.toString()
-          );
-          const totalPrice = unitPrice.mul(input.tickets);
+          const unitPriceRaw = selectedClass
+            ? selectedClass.price
+            : lockedEvent.ticket_price;
+          const pricing = this.pricingService.calculateDecimals({
+            unitPrice: unitPriceRaw,
+            tickets: input.tickets,
+            gstRate: lockedEvent.gst_rate,
+          });
+
+          if (selectedClass) {
+            await tx.ticketClass.update({
+              where: { id: selectedClass.id },
+              data: {
+                availableSeats: {
+                  decrement: input.tickets,
+                },
+              },
+            });
+          }
 
           const updatedEvent = await tx.event.update({
             where: { id: input.eventId },
@@ -120,8 +182,15 @@ export class PrismaBookingRepository implements IBookingRepository {
             data: {
               userId: input.userId,
               eventId: input.eventId,
+              ticketClassId: selectedClass ? selectedClass.id : null,
+              ticketClassName: selectedClass ? selectedClass.name : 'General',
               tickets: input.tickets,
-              totalPrice,
+              unitPrice: pricing.unitPrice,
+              baseAmount: pricing.baseAmount,
+              gstRate: pricing.gstRate,
+              gstAmount: pricing.gstAmount,
+              totalPrice: pricing.totalPrice,
+              currency: DEFAULT_CURRENCY,
               status: 'confirmed',
               bookedAt: input.now,
             },
@@ -165,7 +234,7 @@ export class PrismaBookingRepository implements IBookingRepository {
         // Lock the booking row first so concurrent cancellations serialize
         // and cannot restore seats more than once.
         const lockedBookings = await tx.$queryRaw<LockedBookingRow[]>`
-          SELECT id, user_id, event_id, tickets, status
+          SELECT id, user_id, event_id, ticket_class_id, tickets, status
           FROM bookings
           WHERE id = ${input.bookingId}::uuid
           FOR UPDATE
@@ -217,11 +286,24 @@ export class PrismaBookingRepository implements IBookingRepository {
           throw ERRORS.BOOKING_ALREADY_CANCELLED;
         }
 
+        const ticketsToRestore = Number(lockedBooking.tickets);
+
+        if (lockedBooking.ticket_class_id !== null) {
+          await tx.ticketClass.update({
+            where: { id: lockedBooking.ticket_class_id },
+            data: {
+              availableSeats: {
+                increment: ticketsToRestore,
+              },
+            },
+          });
+        }
+
         const updatedEvent = await tx.event.update({
           where: { id: lockedBooking.event_id },
           data: {
             availableSeats: {
-              increment: Number(lockedBooking.tickets),
+              increment: ticketsToRestore,
             },
           },
         });

@@ -91,7 +91,13 @@ export class EventService {
     return { id };
   }
 
-  async addSeats(id: string, seats: number): Promise<EventEntity> {
-    return this.eventRepository.addSeats(id, seats);
+  async addSeats(
+    id: string,
+    seats: number,
+    ticketClassId?: string
+  ): Promise<EventEntity> {
+    return ticketClassId !== undefined
+      ? this.eventRepository.addSeats(id, seats, ticketClassId)
+      : this.eventRepository.addSeats(id, seats);
   }
 }

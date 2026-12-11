@@ -1,6 +1,7 @@
-import { Event, Prisma, PrismaClient } from '@prisma/client';
+import { Prisma, PrismaClient, TicketClass } from '@prisma/client';
 import defaultPrisma from '../../config/database';
 import { ERRORS } from '../../errors';
+import { DEFAULT_CURRENCY } from '../pricing/pricing.service';
 import {
   CreateEventData,
   DEFAULT_EVENTS_LIMIT,
@@ -9,7 +10,9 @@ import {
   EventSearchFilters,
   PaginatedEventsResult,
   PaginationParams,
+  TicketClassEntity,
   UpdateEventData,
+  UpdateTicketClassInput,
 } from './event.types';
 
 export interface IEventRepository {
@@ -27,10 +30,41 @@ export interface IEventRepository {
   ): Promise<PaginatedEventsResult>;
   update(id: string, data: UpdateEventData): Promise<EventEntity>;
   delete(id: string): Promise<void>;
-  addSeats(id: string, seats: number): Promise<EventEntity>;
+  addSeats(
+    id: string,
+    seats: number,
+    ticketClassId?: string
+  ): Promise<EventEntity>;
 }
 
-function mapPrismaEvent(record: Event): EventEntity {
+type EventWithClasses = Prisma.EventGetPayload<{
+  include: { ticketClasses: true };
+}>;
+
+function mapTicketClass(record: TicketClass): TicketClassEntity {
+  return {
+    id: record.id,
+    eventId: record.eventId,
+    name: record.name,
+    price: Number(record.price),
+    availableSeats: record.availableSeats,
+    currency: DEFAULT_CURRENCY,
+    createdAt: record.createdAt,
+    updatedAt: record.updatedAt,
+  };
+}
+
+function mapPrismaEvent(record: EventWithClasses): EventEntity {
+  const sortedClasses = [...record.ticketClasses]
+    .sort((a, b) => {
+      const priceDiff = Number(a.price) - Number(b.price);
+      if (priceDiff !== 0) {
+        return priceDiff;
+      }
+      return a.createdAt.getTime() - b.createdAt.getTime();
+    })
+    .map(mapTicketClass);
+
   return {
     id: record.id,
     eventCode: record.eventCode,
@@ -38,8 +72,12 @@ function mapPrismaEvent(record: Event): EventEntity {
     venue: record.venue,
     category: record.category,
     eventStart: record.eventStart,
+    googleMapsUrl: record.googleMapsUrl,
+    gstRate: Number(record.gstRate),
+    currency: DEFAULT_CURRENCY,
     ticketPrice: Number(record.ticketPrice),
     availableSeats: record.availableSeats,
+    ticketClasses: sortedClasses,
     createdAt: record.createdAt,
     updatedAt: record.updatedAt,
   };
@@ -54,10 +92,33 @@ function isKnownPrismaError(
   );
 }
 
+const INCLUDE_TICKET_CLASSES = {
+  ticketClasses: {
+    orderBy: [{ price: 'asc' as const }, { createdAt: 'asc' as const }],
+  },
+};
+
 export class PrismaEventRepository implements IEventRepository {
   constructor(private readonly prisma: PrismaClient = defaultPrisma) {}
 
   async create(data: CreateEventData): Promise<EventEntity> {
+    const classesToCreate =
+      data.ticketClasses && data.ticketClasses.length > 0
+        ? data.ticketClasses
+        : [
+            {
+              name: 'General',
+              price: data.ticketPrice ?? 0,
+              availableSeats: data.availableSeats ?? 0,
+            },
+          ];
+
+    const summaryPrice = Math.min(...classesToCreate.map((c) => c.price));
+    const summarySeats = classesToCreate.reduce(
+      (sum, c) => sum + c.availableSeats,
+      0
+    );
+
     try {
       const record = await this.prisma.event.create({
         data: {
@@ -66,9 +127,21 @@ export class PrismaEventRepository implements IEventRepository {
           venue: data.venue,
           category: data.category,
           eventStart: data.eventStart,
-          ticketPrice: data.ticketPrice,
-          availableSeats: data.availableSeats,
+          googleMapsUrl: data.googleMapsUrl ?? null,
+          gstRate: data.gstRate ?? 0,
+          currency: DEFAULT_CURRENCY,
+          ticketPrice: summaryPrice,
+          availableSeats: summarySeats,
+          ticketClasses: {
+            create: classesToCreate.map((tc) => ({
+              name: tc.name,
+              price: tc.price,
+              availableSeats: tc.availableSeats,
+              currency: DEFAULT_CURRENCY,
+            })),
+          },
         },
+        include: INCLUDE_TICKET_CLASSES,
       });
       return mapPrismaEvent(record);
     } catch (error) {
@@ -82,6 +155,7 @@ export class PrismaEventRepository implements IEventRepository {
   async findById(id: string): Promise<EventEntity | null> {
     const record = await this.prisma.event.findUnique({
       where: { id },
+      include: INCLUDE_TICKET_CLASSES,
     });
     return record ? mapPrismaEvent(record) : null;
   }
@@ -89,6 +163,7 @@ export class PrismaEventRepository implements IEventRepository {
   async findByEventCode(eventCode: string): Promise<EventEntity | null> {
     const record = await this.prisma.event.findUnique({
       where: { eventCode },
+      include: INCLUDE_TICKET_CLASSES,
     });
     return record ? mapPrismaEvent(record) : null;
   }
@@ -105,6 +180,7 @@ export class PrismaEventRepository implements IEventRepository {
       this.prisma.event.count({ where }),
       this.prisma.event.findMany({
         where,
+        include: INCLUDE_TICKET_CLASSES,
         orderBy: [{ eventStart: 'asc' }, { createdAt: 'asc' }, { id: 'asc' }],
         skip,
         take: limit,
@@ -179,29 +255,153 @@ export class PrismaEventRepository implements IEventRepository {
     return this.fetchPaginated(where, pagination);
   }
 
+  private async syncTicketClassesInTx(
+    tx: Prisma.TransactionClient,
+    eventId: string,
+    incomingClasses: UpdateTicketClassInput[]
+  ): Promise<{ summaryPrice: number; summarySeats: number }> {
+    const existingClasses = await tx.ticketClass.findMany({
+      where: { eventId },
+    });
+    const existingIds = new Set(existingClasses.map((tc) => tc.id));
+
+    for (const tc of incomingClasses) {
+      if (tc.id !== undefined && !existingIds.has(tc.id)) {
+        throw ERRORS.TICKET_CLASS_NOT_FOUND;
+      }
+    }
+
+    const retainedIds = new Set(
+      incomingClasses
+        .map((tc) => tc.id)
+        .filter((id): id is string => id !== undefined)
+    );
+    const idsToDelete = existingClasses
+      .map((tc) => tc.id)
+      .filter((id) => !retainedIds.has(id));
+
+    if (idsToDelete.length > 0) {
+      try {
+        await tx.ticketClass.deleteMany({
+          where: { id: { in: idsToDelete }, eventId },
+        });
+      } catch (error) {
+        if (isKnownPrismaError(error, 'P2003')) {
+          throw ERRORS.TICKET_CLASS_HAS_BOOKINGS;
+        }
+        throw error;
+      }
+    }
+
+    // Rename retained classes temporarily first to avoid transient unique-name collisions on swap
+    const retainedClasses = incomingClasses.filter(
+      (tc): tc is UpdateTicketClassInput & { id: string } => tc.id !== undefined
+    );
+    if (retainedClasses.length > 1) {
+      for (const tc of retainedClasses) {
+        await tx.ticketClass.update({
+          where: { id: tc.id },
+          data: { name: `__tmp_${tc.id}` },
+        });
+      }
+    }
+
+    for (const tc of incomingClasses) {
+      if (tc.id !== undefined) {
+        await tx.ticketClass.update({
+          where: { id: tc.id },
+          data: {
+            name: tc.name,
+            price: tc.price,
+            availableSeats: tc.availableSeats,
+          },
+        });
+      } else {
+        await tx.ticketClass.create({
+          data: {
+            eventId,
+            name: tc.name,
+            price: tc.price,
+            availableSeats: tc.availableSeats,
+            currency: DEFAULT_CURRENCY,
+          },
+        });
+      }
+    }
+
+    return {
+      summaryPrice: Math.min(...incomingClasses.map((c) => c.price)),
+      summarySeats: incomingClasses.reduce(
+        (sum, c) => sum + c.availableSeats,
+        0
+      ),
+    };
+  }
+
   async update(id: string, data: UpdateEventData): Promise<EventEntity> {
     try {
-      const record = await this.prisma.event.update({
-        where: { id },
-        data: {
-          ...(data.eventCode !== undefined
-            ? { eventCode: data.eventCode }
-            : {}),
-          ...(data.name !== undefined ? { name: data.name } : {}),
-          ...(data.venue !== undefined ? { venue: data.venue } : {}),
-          ...(data.category !== undefined ? { category: data.category } : {}),
-          ...(data.eventStart !== undefined
-            ? { eventStart: data.eventStart }
-            : {}),
-          ...(data.ticketPrice !== undefined
-            ? { ticketPrice: data.ticketPrice }
-            : {}),
-          ...(data.availableSeats !== undefined
-            ? { availableSeats: data.availableSeats }
-            : {}),
-        },
+      return await this.prisma.$transaction(async (tx) => {
+        let derivedPrice = data.ticketPrice;
+        let derivedSeats = data.availableSeats;
+
+        if (data.ticketClasses !== undefined) {
+          const summary = await this.syncTicketClassesInTx(
+            tx,
+            id,
+            data.ticketClasses
+          );
+          derivedPrice = summary.summaryPrice;
+          derivedSeats = summary.summarySeats;
+        } else if (
+          data.ticketPrice !== undefined ||
+          data.availableSeats !== undefined
+        ) {
+          const classes = await tx.ticketClass.findMany({
+            where: { eventId: id },
+          });
+          if (classes.length === 1) {
+            await tx.ticketClass.update({
+              where: { id: classes[0].id },
+              data: {
+                ...(data.ticketPrice !== undefined
+                  ? { price: data.ticketPrice }
+                  : {}),
+                ...(data.availableSeats !== undefined
+                  ? { availableSeats: data.availableSeats }
+                  : {}),
+              },
+            });
+          }
+        }
+
+        const record = await tx.event.update({
+          where: { id },
+          data: {
+            ...(data.eventCode !== undefined
+              ? { eventCode: data.eventCode }
+              : {}),
+            ...(data.name !== undefined ? { name: data.name } : {}),
+            ...(data.venue !== undefined ? { venue: data.venue } : {}),
+            ...(data.category !== undefined ? { category: data.category } : {}),
+            ...(data.eventStart !== undefined
+              ? { eventStart: data.eventStart }
+              : {}),
+            ...(data.googleMapsUrl !== undefined
+              ? { googleMapsUrl: data.googleMapsUrl }
+              : {}),
+            ...(data.gstRate !== undefined ? { gstRate: data.gstRate } : {}),
+            ...(derivedPrice !== undefined
+              ? { ticketPrice: derivedPrice }
+              : {}),
+            ...(derivedSeats !== undefined
+              ? { availableSeats: derivedSeats }
+              : {}),
+          },
+          include: INCLUDE_TICKET_CLASSES,
+        });
+
+        return mapPrismaEvent(record);
       });
-      return mapPrismaEvent(record);
     } catch (error) {
       if (isKnownPrismaError(error, 'P2002')) {
         throw ERRORS.EVENT_CODE_ALREADY_EXISTS;
@@ -229,17 +429,50 @@ export class PrismaEventRepository implements IEventRepository {
     }
   }
 
-  async addSeats(id: string, seats: number): Promise<EventEntity> {
+  async addSeats(
+    id: string,
+    seats: number,
+    ticketClassId?: string
+  ): Promise<EventEntity> {
     try {
-      const record = await this.prisma.event.update({
-        where: { id },
-        data: {
-          availableSeats: {
-            increment: seats,
+      return await this.prisma.$transaction(async (tx) => {
+        const existing = await tx.event.findUnique({
+          where: { id },
+          include: INCLUDE_TICKET_CLASSES,
+        });
+        if (!existing) {
+          throw ERRORS.EVENT_NOT_FOUND;
+        }
+
+        if (ticketClassId !== undefined) {
+          const targetClass = existing.ticketClasses.find(
+            (tc) => tc.id === ticketClassId
+          );
+          if (!targetClass) {
+            throw ERRORS.TICKET_CLASS_NOT_FOUND;
+          }
+          await tx.ticketClass.update({
+            where: { id: ticketClassId },
+            data: { availableSeats: { increment: seats } },
+          });
+        } else if (existing.ticketClasses.length > 0) {
+          await tx.ticketClass.update({
+            where: { id: existing.ticketClasses[0].id },
+            data: { availableSeats: { increment: seats } },
+          });
+        }
+
+        const updated = await tx.event.update({
+          where: { id },
+          data: {
+            availableSeats: {
+              increment: seats,
+            },
           },
-        },
+          include: INCLUDE_TICKET_CLASSES,
+        });
+        return mapPrismaEvent(updated);
       });
-      return mapPrismaEvent(record);
     } catch (error) {
       if (isKnownPrismaError(error, 'P2025')) {
         throw ERRORS.EVENT_NOT_FOUND;
