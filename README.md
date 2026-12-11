@@ -2,7 +2,7 @@
 
 A full-stack Event Ticket Booking System built with Node.js, TypeScript, Express, PostgreSQL (Neon), Prisma ORM, React, Vite, and Tailwind CSS.
 
-> **Current Status:** Module 11 (Backend improvements: INR currency, ticket classes, GST calculation, Google Maps URL, admin booking restriction) implemented and verified.
+> **Current Status:** Module 11 (Backend & Frontend improvements: INR currency, ticket classes, GST calculation, Google Maps URL, admin booking restriction) implemented, verified, and containerized (`Backend/Dockerfile`).
 
 ## Project Structure
 
@@ -62,6 +62,14 @@ Available backend scripts:
 - `npm run prisma:migrate` — Run Prisma database migrations
 
 Health-check endpoint: `GET http://localhost:5000/api/health`
+
+#### Backend Docker Build & Run
+
+```bash
+cd Backend
+docker build -t event-booking-backend .
+docker run --rm -p 5000:5000 --env-file .env event-booking-backend
+```
 
 ### Frontend (`Frontend/`)
 
