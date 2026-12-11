@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from 'react';
+import { useEffect, useState, type FormEvent } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { ApiClientError } from '../../../api/client';
 import { Button } from '../../../components/Button';
@@ -8,19 +8,40 @@ import { AuthShell } from '../components/AuthShell';
 import { GatePassDeck } from '../components/GatePassDeck';
 import { validateLoginForm, type LoginFormErrors } from '../validation';
 
-export function LoginPage() {
-  const { login } = useAuth();
+interface LoginPageProps {
+  defaultPortal?: 'user' | 'admin';
+}
+
+export function LoginPage({ defaultPortal = 'user' }: LoginPageProps) {
+  const { login, adminLogin } = useAuth();
   const navigate = useNavigate();
   const location = useLocation();
   const state = location.state as { from?: { pathname?: string } } | null;
-  const redirectTo = state?.from?.pathname || '/events';
 
+  const [portal, setPortal] = useState<'user' | 'admin'>(defaultPortal);
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const [fieldErrors, setFieldErrors] = useState<LoginFormErrors>({});
   const [serverError, setServerError] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
+
+  useEffect(() => {
+    setPortal(defaultPortal);
+    setServerError(null);
+    setFieldErrors({});
+  }, [defaultPortal]);
+
+  const isAdminPortal = portal === 'admin';
+  const redirectTo =
+    state?.from?.pathname || (isAdminPortal ? '/admin' : '/events');
+
+  const switchPortal = (nextPortal: 'user' | 'admin') => {
+    if (isSubmitting || nextPortal === portal) return;
+    setPortal(nextPortal);
+    setServerError(null);
+    setFieldErrors({});
+  };
 
   const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -36,7 +57,12 @@ export function LoginPage() {
 
     setIsSubmitting(true);
     try {
-      await login({ email: email.trim(), password });
+      const credentials = { email: email.trim(), password };
+      if (isAdminPortal) {
+        await adminLogin(credentials);
+      } else {
+        await login(credentials);
+      }
       navigate(redirectTo, { replace: true });
     } catch (error) {
       if (error instanceof ApiClientError) {
@@ -51,20 +77,65 @@ export function LoginPage() {
 
   return (
     <AuthShell
-      badge="Sign In"
-      title="Sign in to your account"
-      subtitle="Enter your registered credentials to book seats, inspect your bookings, or access organizer tools."
-      footerPrompt="Don't have an account?"
-      footerLinkLabel="Create an account"
+      badge={isAdminPortal ? 'Admin Sign In' : 'Sign In'}
+      title={
+        isAdminPortal ? 'Sign in to Admin Studio' : 'Sign in to your account'
+      }
+      subtitle={
+        isAdminPortal
+          ? 'Dedicated organizer endpoint for publishing events, managing inventory, and adjusting seat counts.'
+          : 'Enter your registered credentials to book seats, inspect your bookings, or manage passes.'
+      }
+      footerPrompt={
+        isAdminPortal
+          ? 'Looking for standard member access?'
+          : "Don't have an account?"
+      }
+      footerLinkLabel={
+        isAdminPortal ? 'Create member account' : 'Create an account'
+      }
       footerLinkTo="/register"
       showcase={
         <GatePassDeck
+          portal={portal}
           hasInput={Boolean(email.trim() || password)}
           isSubmitting={isSubmitting}
           hasError={Boolean(serverError)}
         />
       }
     >
+      {/* Separate User vs Admin Login Portal Switcher */}
+      <div
+        role="group"
+        aria-label="Select sign in portal"
+        className="mb-5 grid grid-cols-2 gap-1.5 rounded-xl border border-[var(--border-hairline)] bg-[var(--surface-canvas)] p-1"
+      >
+        <button
+          type="button"
+          onClick={() => switchPortal('user')}
+          aria-pressed={!isAdminPortal}
+          className={`rounded-lg px-3 py-2 font-mono text-[11px] font-semibold uppercase tracking-wider transition-all cursor-pointer ${
+            !isAdminPortal
+              ? 'bg-[var(--accent)] text-white shadow-xs'
+              : 'text-[var(--ink-muted)] hover:text-[var(--ink-primary)]'
+          }`}
+        >
+          Member Sign In
+        </button>
+        <button
+          type="button"
+          onClick={() => switchPortal('admin')}
+          aria-pressed={isAdminPortal}
+          className={`rounded-lg px-3 py-2 font-mono text-[11px] font-semibold uppercase tracking-wider transition-all cursor-pointer ${
+            isAdminPortal
+              ? 'bg-[var(--accent)] text-white shadow-xs'
+              : 'text-[var(--ink-muted)] hover:text-[var(--ink-primary)]'
+          }`}
+        >
+          Admin Sign In
+        </button>
+      </div>
+
       <form onSubmit={handleSubmit} noValidate className="space-y-5">
         {serverError && (
           <div
@@ -94,7 +165,7 @@ export function LoginPage() {
                 setFieldErrors((prev) => ({ ...prev, email: undefined }));
               }
             }}
-            placeholder="you@example.com"
+            placeholder={isAdminPortal ? 'admin@billet.dev' : 'you@example.com'}
             aria-invalid={Boolean(fieldErrors.email)}
             aria-describedby={
               fieldErrors.email ? 'login-email-error' : undefined
@@ -164,11 +235,13 @@ export function LoginPage() {
         <Button
           type="submit"
           isLoading={isSubmitting}
-          loadingLabel="Verifying Pass..."
+          loadingLabel={
+            isAdminPortal ? 'Verifying Admin...' : 'Verifying Pass...'
+          }
           showArrow
           className="w-full mt-2"
         >
-          Verify &amp; Enter
+          {isAdminPortal ? 'Verify & Enter Admin' : 'Verify & Enter'}
         </Button>
       </form>
     </AuthShell>

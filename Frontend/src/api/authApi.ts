@@ -22,4 +22,12 @@ export const authApi = {
       auth: false,
     });
   },
+
+  adminLogin(payload: LoginRequest): Promise<LoginResponseData> {
+    return apiRequest<LoginResponseData>('/auth/admin/login', {
+      method: 'POST',
+      body: payload,
+      auth: false,
+    });
+  },
 };

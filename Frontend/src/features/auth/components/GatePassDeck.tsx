@@ -1,6 +1,7 @@
 import { useState } from 'react';
 
 interface GatePassDeckProps {
+  portal?: 'user' | 'admin';
   hasInput: boolean;
   isSubmitting: boolean;
   hasError: boolean;
@@ -47,16 +48,20 @@ const SAMPLE_PASSES: SamplePass[] = [
 ];
 
 export function GatePassDeck({
+  portal = 'user',
   hasInput,
   isSubmitting,
   hasError,
 }: GatePassDeckProps) {
   const [activeIndex, setActiveIndex] = useState(0);
   const currentPass = SAMPLE_PASSES[activeIndex];
+  const isAdminPortal = portal === 'admin';
 
   const gateState = isSubmitting
     ? {
-        label: 'SCANNING // VERIFYING TOKEN',
+        label: isAdminPortal
+          ? 'SCANNING // VERIFYING ADMIN KEY'
+          : 'SCANNING // VERIFYING TOKEN',
         tone: 'text-amber-300 bg-amber-500/15 border-amber-400/30',
       }
     : hasError
@@ -66,11 +71,15 @@ export function GatePassDeck({
         }
       : hasInput
         ? {
-            label: 'PASS READY // AWAITING ENTRY',
+            label: isAdminPortal
+              ? 'ADMIN GATE // READY TO VERIFY'
+              : 'PASS READY // AWAITING ENTRY',
             tone: 'text-emerald-300 bg-emerald-500/15 border-emerald-400/30',
           }
         : {
-            label: 'GATE STANDBY // ENTER PASS',
+            label: isAdminPortal
+              ? 'ADMIN GATE // ORGANIZER CLEARANCE'
+              : 'GATE STANDBY // ENTER PASS',
             tone: 'text-stone-300 bg-white/10 border-white/15',
           };
 
@@ -82,14 +91,17 @@ export function GatePassDeck({
     <div className="mx-auto max-w-xl">
       <div className="mb-8">
         <p className="font-mono text-xs uppercase tracking-[0.22em] text-[#FF5A3C]">
-          Gate Check-In
+          {isAdminPortal ? 'Organizer Clearance' : 'Gate Check-In'}
         </p>
         <h2 className="mt-2 font-display text-3xl xl:text-4xl font-extrabold tracking-tight text-[#F5F2EB]">
-          Step back into the live seat ledger.
+          {isAdminPortal
+            ? 'Enter the Admin Studio ledger.'
+            : 'Step back into the live seat ledger.'}
         </h2>
         <p className="mt-2.5 text-sm leading-relaxed text-stone-400">
-          Reserve seats with concurrency-safe transactions, inspect upcoming
-          venues, or manage events in Admin Studio.
+          {isAdminPortal
+            ? 'Authenticated through the dedicated admin sign-in endpoint to manage events, schedules, and seat capacity.'
+            : 'Reserve seats with concurrency-safe transactions, inspect upcoming venues, or manage your active bookings.'}
         </p>
       </div>
 

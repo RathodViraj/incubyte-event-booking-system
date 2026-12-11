@@ -175,6 +175,70 @@ describe('POST /api/auth/login & protected auth middleware (integration)', () =>
         ERRORS.INVALID_REQUEST_BODY.errorCode
       );
     });
+
+    it('rejects admin accounts on standard user login endpoint with 403 FORBIDDEN', async () => {
+      const app = buildAuthTestApp();
+      const { user, password } = await seedUser('admin');
+
+      const res = await request(app).post('/api/auth/login').send({
+        email: user.email,
+        password,
+      });
+
+      expect(res.status).toBe(403);
+      expect(res.body.error.code).toBe(ERRORS.FORBIDDEN.errorCode);
+    });
+  });
+
+  describe('POST /api/auth/admin/login', () => {
+    it('logs in an admin user and returns JWT with admin role', async () => {
+      const app = buildAuthTestApp();
+      const { user, password } = await seedUser('admin');
+
+      const res = await request(app)
+        .post('/api/auth/admin/login')
+        .send({
+          email: `  ${user.email.toUpperCase()}  `,
+          password,
+        });
+
+      expect(res.status).toBe(200);
+      expect(res.body.success).toBe(true);
+      expect(res.body.data.user.role).toBe('admin');
+
+      const decoded = jwt.verify(res.body.data.token, testSecret) as {
+        sub: string;
+        role: string;
+      };
+      expect(decoded.sub).toBe(user.id);
+      expect(decoded.role).toBe('admin');
+    });
+
+    it('rejects standard user accounts on admin login endpoint with 403 ADMIN_ONLY_ROUTE', async () => {
+      const app = buildAuthTestApp();
+      const { user, password } = await seedUser('user');
+
+      const res = await request(app).post('/api/auth/admin/login').send({
+        email: user.email,
+        password,
+      });
+
+      expect(res.status).toBe(403);
+      expect(res.body.error.code).toBe(ERRORS.ADMIN_ONLY_ROUTE.errorCode);
+    });
+
+    it('rejects invalid credentials on admin login with 401 INVALID_CREDENTIALS', async () => {
+      const app = buildAuthTestApp();
+      const { user } = await seedUser('admin');
+
+      const res = await request(app).post('/api/auth/admin/login').send({
+        email: user.email,
+        password: 'WrongPassword123!',
+      });
+
+      expect(res.status).toBe(401);
+      expect(res.body.error.code).toBe(ERRORS.INVALID_CREDENTIALS.errorCode);
+    });
   });
 
   describe('Protected route authentication & role-based authorization', () => {
@@ -248,7 +312,7 @@ describe('POST /api/auth/login & protected auth middleware (integration)', () =>
       const app = buildAuthTestApp();
       const { user, password } = await seedUser('admin');
 
-      const loginRes = await request(app).post('/api/auth/login').send({
+      const loginRes = await request(app).post('/api/auth/admin/login').send({
         email: user.email,
         password,
       });

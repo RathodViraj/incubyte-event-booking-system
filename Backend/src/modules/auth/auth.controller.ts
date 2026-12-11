@@ -27,7 +27,29 @@ export class AuthController {
     next: NextFunction
   ): Promise<void> => {
     try {
-      const result = await this.authService.login(req.body as LoginInput);
+      const result = await this.authService.login(
+        req.body as LoginInput,
+        'user'
+      );
+      res.status(200).json({
+        success: true,
+        data: result,
+      });
+    } catch (error) {
+      next(error);
+    }
+  };
+
+  adminLogin = async (
+    req: Request,
+    res: Response,
+    next: NextFunction
+  ): Promise<void> => {
+    try {
+      const result = await this.authService.login(
+        req.body as LoginInput,
+        'admin'
+      );
       res.status(200).json({
         success: true,
         data: result,

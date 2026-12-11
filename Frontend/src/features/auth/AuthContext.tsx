@@ -9,7 +9,12 @@ import {
 } from 'react';
 import { authApi } from '../../api/authApi';
 import { setUnauthorizedHandler } from '../../api/client';
-import type { LoginRequest, RegisterRequest, User } from '../../types/api';
+import type {
+  LoginRequest,
+  LoginResponseData,
+  RegisterRequest,
+  User,
+} from '../../types/api';
 import {
   clearAuthSession,
   loadAuthSession,
@@ -23,6 +28,7 @@ interface AuthContextValue {
   isAuthenticated: boolean;
   isAdmin: boolean;
   login: (credentials: LoginRequest) => Promise<User>;
+  adminLogin: (credentials: LoginRequest) => Promise<User>;
   register: (payload: RegisterRequest) => Promise<User>;
   logout: () => void;
 }
@@ -44,18 +50,30 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     return () => setUnauthorizedHandler(null);
   }, [logout]);
 
+  const applyLoginResult = useCallback((result: LoginResponseData): User => {
+    const nextSession: AuthSession = {
+      token: result.token,
+      user: result.user,
+    };
+    saveAuthSession(nextSession);
+    setSession(nextSession);
+    return result.user;
+  }, []);
+
   const login = useCallback(
     async (credentials: LoginRequest): Promise<User> => {
       const result = await authApi.login(credentials);
-      const nextSession: AuthSession = {
-        token: result.token,
-        user: result.user,
-      };
-      saveAuthSession(nextSession);
-      setSession(nextSession);
-      return result.user;
+      return applyLoginResult(result);
     },
-    []
+    [applyLoginResult]
+  );
+
+  const adminLogin = useCallback(
+    async (credentials: LoginRequest): Promise<User> => {
+      const result = await authApi.adminLogin(credentials);
+      return applyLoginResult(result);
+    },
+    [applyLoginResult]
   );
 
   const register = useCallback(
@@ -65,15 +83,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         email: payload.email,
         password: payload.password,
       });
-      const nextSession: AuthSession = {
-        token: loginResult.token,
-        user: loginResult.user,
-      };
-      saveAuthSession(nextSession);
-      setSession(nextSession);
-      return loginResult.user;
+      return applyLoginResult(loginResult);
     },
-    []
+    [applyLoginResult]
   );
 
   const value = useMemo<AuthContextValue>(
@@ -83,10 +95,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       isAuthenticated: Boolean(session?.token && session?.user),
       isAdmin: session?.user?.role === 'admin',
       login,
+      adminLogin,
       register,
       logout,
     }),
-    [session, login, register, logout]
+    [session, login, adminLogin, register, logout]
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

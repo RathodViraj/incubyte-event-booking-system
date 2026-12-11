@@ -26,7 +26,7 @@ describe('Route guards', () => {
     clearAuthSession();
   });
 
-  it('redirects unauthenticated users from protected route to /login', () => {
+  it('redirects unauthenticated users from protected route to /login and admin route to /admin/login', () => {
     render(
       <MemoryRouter initialEntries={['/bookings']}>
         <AuthProvider>
@@ -42,6 +42,22 @@ describe('Route guards', () => {
 
     expect(screen.getByText('Login Page')).toBeInTheDocument();
     expect(screen.queryByText('Bookings Page')).not.toBeInTheDocument();
+
+    render(
+      <MemoryRouter initialEntries={['/admin']}>
+        <AuthProvider>
+          <Routes>
+            <Route path="/admin/login" element={<div>Admin Login Page</div>} />
+            <Route element={<ProtectedRoute requiredRole="admin" />}>
+              <Route path="/admin" element={<div>Admin Studio</div>} />
+            </Route>
+          </Routes>
+        </AuthProvider>
+      </MemoryRouter>
+    );
+
+    expect(screen.getByText('Admin Login Page')).toBeInTheDocument();
+    expect(screen.queryByText('Admin Studio')).not.toBeInTheDocument();
   });
 
   it('allows authenticated users to access protected route', () => {

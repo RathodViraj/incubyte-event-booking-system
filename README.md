@@ -109,9 +109,9 @@ Registers a new standard user account (`role` is always `'user'`; any client-sup
 - **Success (`201 Created`)**: Returns `{ "success": true, "data": { "user": { "id", "name", "email", "role", "createdAt", "updatedAt" } } }` (`passwordHash` is never returned).
 - **Errors**: `422` (`10008` `VALIDATION_ERROR`), `409` (`30002` `EMAIL_ALREADY_EXISTS`), `400` (`10002` `INVALID_REQUEST_BODY`).
 
-### `POST /api/auth/login`
+### `POST /api/auth/login` (Standard Users)
 
-Authenticates an existing user and returns a signed JWT.
+Authenticates a standard user (`role: "user"`) and returns a signed JWT. Admin accounts are rejected with `403` (`20006` `FORBIDDEN`) and must use `/api/auth/admin/login`.
 
 - **Request Body**:
   ```json
@@ -121,7 +121,21 @@ Authenticates an existing user and returns a signed JWT.
   }
   ```
 - **Success (`200 OK`)**: Returns `{ "success": true, "data": { "user": { ... }, "token": "<jwt>" } }`.
-- **Errors**: `401` (`20010` `INVALID_CREDENTIALS`), `422` (`10008` `VALIDATION_ERROR`).
+- **Errors**: `401` (`20010` `INVALID_CREDENTIALS`), `403` (`20006` `FORBIDDEN`), `422` (`10008` `VALIDATION_ERROR`).
+
+### `POST /api/auth/admin/login` (Admin Portal)
+
+Authenticates an administrator (`role: "admin"`) and returns a signed JWT. Standard user accounts are rejected with `403` (`20007` `ADMIN_ONLY_ROUTE`).
+
+- **Request Body**:
+  ```json
+  {
+    "email": "admin@example.com",
+    "password": "Password123!"
+  }
+  ```
+- **Success (`200 OK`)**: Returns `{ "success": true, "data": { "user": { ... }, "token": "<jwt>" } }`.
+- **Errors**: `401` (`20010` `INVALID_CREDENTIALS`), `403` (`20007` `ADMIN_ONLY_ROUTE`), `422` (`10008` `VALIDATION_ERROR`).
 
 ### Using Bearer Tokens on Protected Routes
 

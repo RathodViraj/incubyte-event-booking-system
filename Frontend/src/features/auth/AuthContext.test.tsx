@@ -22,7 +22,15 @@ const sampleUser: User = {
 };
 
 function AuthProbe() {
-  const { user, isAuthenticated, isAdmin, login, register, logout } = useAuth();
+  const {
+    user,
+    isAuthenticated,
+    isAdmin,
+    login,
+    adminLogin,
+    register,
+    logout,
+  } = useAuth();
   return (
     <div>
       <span data-testid="auth-status">
@@ -37,6 +45,17 @@ function AuthProbe() {
         }
       >
         Do Login
+      </button>
+      <button
+        type="button"
+        onClick={() =>
+          void adminLogin({
+            email: 'admin@example.com',
+            password: 'password123',
+          })
+        }
+      >
+        Do Admin Login
       </button>
       <button
         type="button"
@@ -177,5 +196,43 @@ describe('AuthContext', () => {
       password: 'password123',
     });
     expect(getAuthToken()).toBe(token);
+  });
+
+  it('calls authApi.adminLogin and stores admin JWT cookie on adminLogin', async () => {
+    const user = userEvent.setup();
+    const adminToken = createJwt({
+      sub: 'admin-1',
+      email: 'admin@example.com',
+      role: 'admin',
+      exp: Math.floor(Date.now() / 1000) + 3600,
+    });
+    const adminUser: User = {
+      ...sampleUser,
+      id: 'admin-1',
+      name: 'Admin User',
+      email: 'admin@example.com',
+      role: 'admin',
+    };
+
+    const adminLoginSpy = vi
+      .spyOn(authApi, 'adminLogin')
+      .mockResolvedValue({ user: adminUser, token: adminToken });
+
+    render(
+      <AuthProvider>
+        <AuthProbe />
+      </AuthProvider>
+    );
+
+    await user.click(screen.getByRole('button', { name: /do admin login/i }));
+
+    await waitFor(() => {
+      expect(screen.getByTestId('auth-role')).toHaveTextContent('admin');
+    });
+    expect(adminLoginSpy).toHaveBeenCalledWith({
+      email: 'admin@example.com',
+      password: 'password123',
+    });
+    expect(getAuthToken()).toBe(adminToken);
   });
 });

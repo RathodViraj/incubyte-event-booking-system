@@ -109,6 +109,42 @@ describe('AuthService.login & JwtTokenService (unit)', () => {
     expect(mockTokenService.sign).not.toHaveBeenCalled();
   });
 
+  it('enforces role matching for separate user and admin login portals', async () => {
+    const adminUser: UserEntity = {
+      ...existingUser,
+      id: '22222222-2222-4222-8222-222222222222',
+      email: 'admin@example.com',
+      role: 'admin',
+    };
+
+    mockUserRepository.findByEmail.mockResolvedValue(adminUser);
+    mockPasswordHasher.compare.mockResolvedValue(true);
+
+    await expect(
+      authService.login(
+        { email: 'admin@example.com', password: 'Password123!' },
+        'user'
+      )
+    ).rejects.toBe(ERRORS.FORBIDDEN);
+
+    mockUserRepository.findByEmail.mockResolvedValue(existingUser);
+    await expect(
+      authService.login(
+        { email: 'alice@example.com', password: 'Password123!' },
+        'admin'
+      )
+    ).rejects.toBe(ERRORS.ADMIN_ONLY_ROUTE);
+
+    mockUserRepository.findByEmail.mockResolvedValue(adminUser);
+    mockTokenService.sign.mockReturnValue('admin-jwt-token');
+    const adminResult = await authService.login(
+      { email: 'admin@example.com', password: 'Password123!' },
+      'admin'
+    );
+    expect(adminResult.token).toBe('admin-jwt-token');
+    expect(adminResult.user.role).toBe('admin');
+  });
+
   describe('JwtTokenService', () => {
     const secret = 'test-secret-key-at-least-32-chars-long';
 

@@ -1,6 +1,6 @@
 import { ERRORS } from '../../errors';
 import { IUserRepository } from '../users/user.repository';
-import { SafeUser, toSafeUser } from '../users/user.types';
+import { SafeUser, UserRole, toSafeUser } from '../users/user.types';
 import { LoginInput, RegisterInput } from './auth.schema';
 import { IPasswordHasher } from './password.hasher';
 import { ITokenService } from './token.service';
@@ -39,7 +39,10 @@ export class AuthService {
     return toSafeUser(createdUser);
   }
 
-  async login(input: LoginInput): Promise<AuthLoginResult> {
+  async login(
+    input: LoginInput,
+    requiredRole?: UserRole
+  ): Promise<AuthLoginResult> {
     const normalizedEmail = input.email.trim().toLowerCase();
 
     const user = await this.userRepository.findByEmail(normalizedEmail);
@@ -53,6 +56,12 @@ export class AuthService {
     );
     if (!isPasswordValid) {
       throw ERRORS.INVALID_CREDENTIALS;
+    }
+
+    if (requiredRole && user.role !== requiredRole) {
+      throw requiredRole === 'admin'
+        ? ERRORS.ADMIN_ONLY_ROUTE
+        : ERRORS.FORBIDDEN;
     }
 
     const token = this.tokenService.sign({

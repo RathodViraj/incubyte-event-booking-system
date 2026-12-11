@@ -17,6 +17,10 @@ export function AppRoutes() {
 
       <Route element={<GuestOnlyRoute />}>
         <Route path="/login" element={<LoginPage />} />
+        <Route
+          path="/admin/login"
+          element={<LoginPage defaultPortal="admin" />}
+        />
         <Route path="/register" element={<RegisterPage />} />
       </Route>
 
