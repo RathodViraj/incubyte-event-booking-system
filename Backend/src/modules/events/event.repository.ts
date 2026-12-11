@@ -3,8 +3,12 @@ import defaultPrisma from '../../config/database';
 import { ERRORS } from '../../errors';
 import {
   CreateEventData,
+  DEFAULT_EVENTS_LIMIT,
+  DEFAULT_EVENTS_PAGE,
   EventEntity,
   EventSearchFilters,
+  PaginatedEventsResult,
+  PaginationParams,
   UpdateEventData,
 } from './event.types';
 
@@ -12,11 +16,15 @@ export interface IEventRepository {
   create(data: CreateEventData): Promise<EventEntity>;
   findById(id: string): Promise<EventEntity | null>;
   findByEventCode(eventCode: string): Promise<EventEntity | null>;
-  findUpcoming(now: Date): Promise<EventEntity[]>;
+  findUpcoming(
+    now: Date,
+    pagination?: PaginationParams
+  ): Promise<PaginatedEventsResult>;
   searchUpcoming(
     filters: EventSearchFilters,
-    now: Date
-  ): Promise<EventEntity[]>;
+    now: Date,
+    pagination?: PaginationParams
+  ): Promise<PaginatedEventsResult>;
   update(id: string, data: UpdateEventData): Promise<EventEntity>;
   delete(id: string): Promise<void>;
   addSeats(id: string, seats: number): Promise<EventEntity>;
@@ -85,20 +93,57 @@ export class PrismaEventRepository implements IEventRepository {
     return record ? mapPrismaEvent(record) : null;
   }
 
-  async findUpcoming(now: Date): Promise<EventEntity[]> {
-    const records = await this.prisma.event.findMany({
-      where: {
-        eventStart: { gt: now },
+  private async fetchPaginated(
+    where: Prisma.EventWhereInput,
+    pagination: PaginationParams
+  ): Promise<PaginatedEventsResult> {
+    const page = pagination.page || DEFAULT_EVENTS_PAGE;
+    const limit = pagination.limit || DEFAULT_EVENTS_LIMIT;
+    const skip = (page - 1) * limit;
+
+    const [totalItems, records] = await Promise.all([
+      this.prisma.event.count({ where }),
+      this.prisma.event.findMany({
+        where,
+        orderBy: [{ eventStart: 'asc' }, { createdAt: 'asc' }, { id: 'asc' }],
+        skip,
+        take: limit,
+      }),
+    ]);
+
+    const totalPages = totalItems === 0 ? 0 : Math.ceil(totalItems / limit);
+
+    return {
+      events: records.map(mapPrismaEvent),
+      pagination: {
+        page,
+        limit,
+        totalItems,
+        totalPages,
+        hasNextPage: page < totalPages,
+        hasPrevPage: page > 1,
       },
-      orderBy: [{ eventStart: 'asc' }, { createdAt: 'asc' }],
-    });
-    return records.map(mapPrismaEvent);
+    };
+  }
+
+  async findUpcoming(
+    now: Date,
+    pagination: PaginationParams = {
+      page: DEFAULT_EVENTS_PAGE,
+      limit: DEFAULT_EVENTS_LIMIT,
+    }
+  ): Promise<PaginatedEventsResult> {
+    return this.fetchPaginated({ eventStart: { gt: now } }, pagination);
   }
 
   async searchUpcoming(
     filters: EventSearchFilters,
-    now: Date
-  ): Promise<EventEntity[]> {
+    now: Date,
+    pagination: PaginationParams = {
+      page: DEFAULT_EVENTS_PAGE,
+      limit: DEFAULT_EVENTS_LIMIT,
+    }
+  ): Promise<PaginatedEventsResult> {
     const eventStartFilter: Prisma.DateTimeFilter = { gt: now };
     if (filters.startDate !== undefined && filters.startDate > now) {
       eventStartFilter.gte = filters.startDate;
@@ -131,11 +176,7 @@ export class PrismaEventRepository implements IEventRepository {
         : {}),
     };
 
-    const records = await this.prisma.event.findMany({
-      where,
-      orderBy: [{ eventStart: 'asc' }, { createdAt: 'asc' }],
-    });
-    return records.map(mapPrismaEvent);
+    return this.fetchPaginated(where, pagination);
   }
 
   async update(id: string, data: UpdateEventData): Promise<EventEntity> {

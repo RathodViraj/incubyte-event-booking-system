@@ -117,30 +117,58 @@ describe('EventService (unit)', () => {
   });
 
   describe('listUpcomingEvents & searchEvents', () => {
-    it('delegates listing upcoming events with current timestamp', async () => {
-      mockEventRepository.findUpcoming.mockResolvedValue([sampleEvent]);
+    const samplePage = {
+      events: [sampleEvent],
+      pagination: {
+        page: 1,
+        limit: 10,
+        totalItems: 1,
+        totalPages: 1,
+        hasNextPage: false,
+        hasPrevPage: false,
+      },
+    };
 
-      const events = await eventService.listUpcomingEvents();
+    it('delegates listing upcoming events with current timestamp and default pagination', async () => {
+      mockEventRepository.findUpcoming.mockResolvedValue(samplePage);
 
-      expect(mockEventRepository.findUpcoming).toHaveBeenCalledWith(fixedNow);
-      expect(events).toEqual([sampleEvent]);
+      const result = await eventService.listUpcomingEvents();
+
+      expect(mockEventRepository.findUpcoming).toHaveBeenCalledWith(fixedNow, {
+        page: 1,
+        limit: 10,
+      });
+      expect(result).toEqual(samplePage);
     });
 
-    it('delegates searching upcoming events with filters and current timestamp', async () => {
+    it('delegates searching upcoming events with filters, pagination, and current timestamp', async () => {
       const filters = {
         name: 'Summit',
         minPrice: 20,
         maxPrice: 100,
       };
-      mockEventRepository.searchUpcoming.mockResolvedValue([sampleEvent]);
+      const pagination = { page: 2, limit: 5 };
+      mockEventRepository.searchUpcoming.mockResolvedValue({
+        ...samplePage,
+        pagination: {
+          page: 2,
+          limit: 5,
+          totalItems: 8,
+          totalPages: 2,
+          hasNextPage: false,
+          hasPrevPage: true,
+        },
+      });
 
-      const events = await eventService.searchEvents(filters);
+      const result = await eventService.searchEvents(filters, pagination);
 
       expect(mockEventRepository.searchUpcoming).toHaveBeenCalledWith(
         filters,
-        fixedNow
+        fixedNow,
+        pagination
       );
-      expect(events).toEqual([sampleEvent]);
+      expect(result.events).toEqual([sampleEvent]);
+      expect(result.pagination.page).toBe(2);
     });
   });
 

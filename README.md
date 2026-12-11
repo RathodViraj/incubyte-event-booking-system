@@ -160,13 +160,16 @@ Creates a new upcoming event.
 
 ### `GET /api/events` (Authenticated)
 
-Lists all upcoming events (`eventStart > now`), ordered chronologically by `eventStart` ascending. Sold-out upcoming events (`availableSeats === 0`) remain included.
+Lists upcoming events (`eventStart > now`), ordered chronologically by `eventStart` ascending. Sold-out upcoming events (`availableSeats === 0`) remain included.
 
-- **Success (`200 OK`)**: `{ "success": true, "data": { "events": [ ... ] } }`.
+- **Query Parameters**:
+  - `page` — Page number (`>= 1`, default `1`)
+  - `limit` — Page size (`1`–`50`, default `10`)
+- **Success (`200 OK`)**: `{ "success": true, "data": { "events": [ ... ], "pagination": { "page": 1, "limit": 10, "totalItems": 12, "totalPages": 2, "hasNextPage": true, "hasPrevPage": false } } }`.
 
 ### `GET /api/events/search` (Authenticated)
 
-Searches upcoming events (`eventStart > now`) using optional query parameters:
+Searches upcoming events (`eventStart > now`) using optional query parameters and pagination:
 
 - `name` — Partial, case-insensitive match on event name
 - `venue` — Partial, case-insensitive match on venue
@@ -175,8 +178,10 @@ Searches upcoming events (`eventStart > now`) using optional query parameters:
 - `endDate` — Inclusive upper date/datetime boundary (`YYYY-MM-DD` expands to `23:59:59.999Z`, or exact ISO 8601 datetime)
 - `minPrice` — Inclusive minimum ticket price (`>= 0`)
 - `maxPrice` — Inclusive maximum ticket price (`>= 0`)
-- **Validation**: Rejects invalid dates/numbers, negative prices, `startDate > endDate`, or `minPrice > maxPrice` with `422` (`10008` `VALIDATION_ERROR`).
-- **Success (`200 OK`)**: `{ "success": true, "data": { "events": [ ... ] } }` (empty array when no matches).
+- `page` — Page number (`>= 1`, default `1`)
+- `limit` — Page size (`1`–`50`, default `10`)
+- **Validation**: Rejects invalid dates/numbers, negative prices, invalid pagination parameters, `startDate > endDate`, or `minPrice > maxPrice` with `422` (`10008` `VALIDATION_ERROR`).
+- **Success (`200 OK`)**: `{ "success": true, "data": { "events": [ ... ], "pagination": { ... } } }` (empty `events` array when no matches).
 
 ### `PUT /api/events/:id` (Admin only)
 

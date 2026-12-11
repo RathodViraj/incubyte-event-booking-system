@@ -158,10 +158,31 @@ describe('Event routes, auth/admin protection, validation & error responses (uni
     });
   });
 
-  it('allows authenticated user to list upcoming events and search events', async () => {
+  it('allows authenticated user to list upcoming events and search events with pagination', async () => {
     const app = buildTestApp();
-    mockEventRepository.findUpcoming.mockResolvedValue([sampleEvent]);
-    mockEventRepository.searchUpcoming.mockResolvedValue([sampleEvent]);
+    const paginatedResult = {
+      events: [sampleEvent],
+      pagination: {
+        page: 1,
+        limit: 10,
+        totalItems: 1,
+        totalPages: 1,
+        hasNextPage: false,
+        hasPrevPage: false,
+      },
+    };
+    mockEventRepository.findUpcoming.mockResolvedValue(paginatedResult);
+    mockEventRepository.searchUpcoming.mockResolvedValue({
+      events: [sampleEvent],
+      pagination: {
+        page: 2,
+        limit: 5,
+        totalItems: 6,
+        totalPages: 2,
+        hasNextPage: false,
+        hasPrevPage: true,
+      },
+    });
 
     const listRes = await request(app)
       .get('/api/events')
@@ -170,21 +191,38 @@ describe('Event routes, auth/admin protection, validation & error responses (uni
     expect(listRes.status).toBe(200);
     expect(listRes.body.success).toBe(true);
     expect(listRes.body.data.events).toHaveLength(1);
+    expect(listRes.body.data.pagination).toEqual(paginatedResult.pagination);
+    expect(mockEventRepository.findUpcoming).toHaveBeenCalledWith(
+      expect.any(Date),
+      { page: 1, limit: 10 }
+    );
 
     const searchRes = await request(app)
-      .get('/api/events/search?name=rock&minPrice=20&maxPrice=100')
+      .get(
+        '/api/events/search?name=rock&minPrice=20&maxPrice=100&page=2&limit=5'
+      )
       .set('Authorization', `Bearer ${userToken}`);
 
     expect(searchRes.status).toBe(200);
     expect(searchRes.body.success).toBe(true);
     expect(searchRes.body.data.events).toHaveLength(1);
+    expect(searchRes.body.data.pagination.page).toBe(2);
     expect(mockEventRepository.searchUpcoming).toHaveBeenCalledWith(
       {
         name: 'rock',
         minPrice: 20,
         maxPrice: 100,
       },
-      expect.any(Date)
+      expect.any(Date),
+      { page: 2, limit: 5 }
+    );
+
+    const invalidPageRes = await request(app)
+      .get('/api/events?page=0')
+      .set('Authorization', `Bearer ${userToken}`);
+    expect(invalidPageRes.status).toBe(422);
+    expect(invalidPageRes.body.error.code).toBe(
+      ERRORS.VALIDATION_ERROR.errorCode
     );
   });
 

@@ -2,6 +2,7 @@ import {
   addSeatsSchema,
   createEventSchema,
   eventIdParamSchema,
+  listEventsQuerySchema,
   searchEventsQuerySchema,
   updateEventSchema,
 } from '../../src/modules/events/event.schema';
@@ -228,6 +229,44 @@ describe('Event validation schemas (unit)', () => {
           endDate: '2027-06-10',
         }).success
       ).toBe(false);
+    });
+
+    it('defaults page to 1 and limit to 10 and validates pagination bounds', () => {
+      const defaults = searchEventsQuerySchema.safeParse({});
+      expect(defaults.success).toBe(true);
+      if (defaults.success) {
+        expect(defaults.data.page).toBe(1);
+        expect(defaults.data.limit).toBe(10);
+      }
+
+      const custom = listEventsQuerySchema.safeParse({
+        page: '3',
+        limit: '25',
+      });
+      expect(custom.success).toBe(true);
+      if (custom.success) {
+        expect(custom.data.page).toBe(3);
+        expect(custom.data.limit).toBe(25);
+      }
+
+      expect(listEventsQuerySchema.safeParse({ page: '0' }).success).toBe(
+        false
+      );
+      expect(listEventsQuerySchema.safeParse({ page: '-2' }).success).toBe(
+        false
+      );
+      expect(listEventsQuerySchema.safeParse({ page: '1.5' }).success).toBe(
+        false
+      );
+      expect(listEventsQuerySchema.safeParse({ limit: '0' }).success).toBe(
+        false
+      );
+      expect(listEventsQuerySchema.safeParse({ limit: '51' }).success).toBe(
+        false
+      );
+      expect(searchEventsQuerySchema.safeParse({ limit: 'abc' }).success).toBe(
+        false
+      );
     });
   });
 });

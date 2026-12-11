@@ -361,6 +361,99 @@ describe('Events API endpoints (integration)', () => {
         ERRORS.VALIDATION_ERROR.errorCode
       );
     });
+
+    it('paginates upcoming events and search results with default limit=10 and prevents overflow at end of list', async () => {
+      const app = createApp();
+      const tag = `PAGE-${uniqueSuffix()}`;
+
+      const seededIds: string[] = [];
+      for (let i = 1; i <= 5; i += 1) {
+        const evt = await seedEvent({
+          eventCode: `${tag}-${i}`,
+          name: `Paginated Show ${i} ${tag}`,
+          eventStart: futureIso(50 + i),
+          ticketPrice: 30 + i,
+        });
+        seededIds.push(evt.id);
+      }
+
+      // Default list returns pagination metadata with limit = 10
+      const defaultListRes = await request(app)
+        .get('/api/events')
+        .set('Authorization', `Bearer ${userToken}`);
+      expect(defaultListRes.status).toBe(200);
+      expect(defaultListRes.body.data.events.length).toBeLessThanOrEqual(10);
+      expect(defaultListRes.body.data.pagination).toMatchObject({
+        page: 1,
+        limit: 10,
+        hasPrevPage: false,
+      });
+
+      // Explicit pagination on /api/events/search across 5 seeded items (limit=2 -> 3 pages)
+      const page1 = await request(app)
+        .get(`/api/events/search?name=${tag}&page=1&limit=2`)
+        .set('Authorization', `Bearer ${userToken}`);
+      expect(page1.status).toBe(200);
+      expect(page1.body.data.events).toHaveLength(2);
+      expect(page1.body.data.pagination).toEqual({
+        page: 1,
+        limit: 2,
+        totalItems: 5,
+        totalPages: 3,
+        hasNextPage: true,
+        hasPrevPage: false,
+      });
+
+      const page2 = await request(app)
+        .get(`/api/events/search?name=${tag}&page=2&limit=2`)
+        .set('Authorization', `Bearer ${userToken}`);
+      expect(page2.status).toBe(200);
+      expect(page2.body.data.events).toHaveLength(2);
+      expect(page2.body.data.pagination).toEqual({
+        page: 2,
+        limit: 2,
+        totalItems: 5,
+        totalPages: 3,
+        hasNextPage: true,
+        hasPrevPage: true,
+      });
+
+      const page3 = await request(app)
+        .get(`/api/events/search?name=${tag}&page=3&limit=2`)
+        .set('Authorization', `Bearer ${userToken}`);
+      expect(page3.status).toBe(200);
+      expect(page3.body.data.events).toHaveLength(1);
+      expect(page3.body.data.pagination).toEqual({
+        page: 3,
+        limit: 2,
+        totalItems: 5,
+        totalPages: 3,
+        hasNextPage: false,
+        hasPrevPage: true,
+      });
+
+      const pageBeyond = await request(app)
+        .get(`/api/events/search?name=${tag}&page=4&limit=2`)
+        .set('Authorization', `Bearer ${userToken}`);
+      expect(pageBeyond.status).toBe(200);
+      expect(pageBeyond.body.data.events).toEqual([]);
+      expect(pageBeyond.body.data.pagination).toEqual({
+        page: 4,
+        limit: 2,
+        totalItems: 5,
+        totalPages: 3,
+        hasNextPage: false,
+        hasPrevPage: true,
+      });
+
+      // Ensure no duplicate IDs across pages
+      const collectedIds = [
+        ...page1.body.data.events,
+        ...page2.body.data.events,
+        ...page3.body.data.events,
+      ].map((e: { id: string }) => e.id);
+      expect(collectedIds).toEqual(seededIds);
+    });
   });
 
   describe('PUT /api/events/:id, DELETE /api/events/:id, POST /api/events/:id/add-seats', () => {

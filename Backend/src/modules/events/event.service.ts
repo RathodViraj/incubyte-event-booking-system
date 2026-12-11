@@ -2,8 +2,12 @@ import { ERRORS } from '../../errors';
 import { IEventRepository } from './event.repository';
 import {
   CreateEventData,
+  DEFAULT_EVENTS_LIMIT,
+  DEFAULT_EVENTS_PAGE,
   EventEntity,
   EventSearchFilters,
+  PaginatedEventsResult,
+  PaginationParams,
   UpdateEventData,
 } from './event.types';
 
@@ -32,12 +36,27 @@ export class EventService {
     return this.eventRepository.create(input);
   }
 
-  async listUpcomingEvents(): Promise<EventEntity[]> {
-    return this.eventRepository.findUpcoming(this.nowProvider());
+  async listUpcomingEvents(
+    pagination: PaginationParams = {
+      page: DEFAULT_EVENTS_PAGE,
+      limit: DEFAULT_EVENTS_LIMIT,
+    }
+  ): Promise<PaginatedEventsResult> {
+    return this.eventRepository.findUpcoming(this.nowProvider(), pagination);
   }
 
-  async searchEvents(filters: EventSearchFilters): Promise<EventEntity[]> {
-    return this.eventRepository.searchUpcoming(filters, this.nowProvider());
+  async searchEvents(
+    filters: EventSearchFilters,
+    pagination: PaginationParams = {
+      page: DEFAULT_EVENTS_PAGE,
+      limit: DEFAULT_EVENTS_LIMIT,
+    }
+  ): Promise<PaginatedEventsResult> {
+    return this.eventRepository.searchUpcoming(
+      filters,
+      this.nowProvider(),
+      pagination
+    );
   }
 
   async updateEvent(id: string, input: UpdateEventData): Promise<EventEntity> {

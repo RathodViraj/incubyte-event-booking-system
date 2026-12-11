@@ -8,6 +8,7 @@ import {
   addSeatsSchema,
   createEventSchema,
   eventIdParamSchema,
+  listEventsQuerySchema,
   searchEventsQuerySchema,
   updateEventSchema,
 } from './event.schema';
@@ -22,7 +23,11 @@ export function createEventRouter(controller?: EventController): Router {
 
   router.use(authenticate);
 
-  router.get('/', eventController.listUpcomingEvents);
+  router.get(
+    '/',
+    validateRequest({ query: listEventsQuerySchema }),
+    eventController.listUpcomingEvents
+  );
 
   router.get(
     '/search',

@@ -1,4 +1,9 @@
 import { z } from 'zod';
+import {
+  DEFAULT_EVENTS_LIMIT,
+  DEFAULT_EVENTS_PAGE,
+  MAX_EVENTS_LIMIT,
+} from './event.types';
 
 const DATE_ONLY_PATTERN = /^(\d{4})-(\d{2})-(\d{2})$/;
 const ISO_DATETIME_PATTERN =
@@ -197,6 +202,59 @@ export const addSeatsSchema = z.object({
     .min(1, 'Seats must be at least 1'),
 });
 
+function optionalPaginationInt(
+  label: string,
+  defaultValue: number,
+  minValue: number,
+  maxValue?: number
+) {
+  return z
+    .string(`${label} must be a whole number`)
+    .trim()
+    .transform((value, ctx) => {
+      if (value.length === 0) {
+        return defaultValue;
+      }
+      if (!/^\d+$/.test(value)) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          message: `${label} must be a positive whole number`,
+        });
+        return z.NEVER;
+      }
+      const parsed = Number(value);
+      if (
+        !Number.isInteger(parsed) ||
+        parsed < minValue ||
+        (maxValue !== undefined && parsed > maxValue)
+      ) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          message:
+            maxValue !== undefined
+              ? `${label} must be between ${minValue} and ${maxValue}`
+              : `${label} must be at least ${minValue}`,
+        });
+        return z.NEVER;
+      }
+      return parsed;
+    })
+    .optional()
+    .transform((value) => value ?? defaultValue);
+}
+
+const paginationQueryShape = {
+  page: optionalPaginationInt('page', DEFAULT_EVENTS_PAGE, 1),
+  limit: optionalPaginationInt(
+    'limit',
+    DEFAULT_EVENTS_LIMIT,
+    1,
+    MAX_EVENTS_LIMIT
+  ),
+};
+
+export const listEventsQuerySchema = z.object(paginationQueryShape);
+
 export const searchEventsQuerySchema = z
   .object({
     name: optionalSearchText('name', 200),
@@ -206,6 +264,7 @@ export const searchEventsQuerySchema = z
     endDate: optionalSearchDate('endDate', 'end'),
     minPrice: optionalSearchPrice('minPrice'),
     maxPrice: optionalSearchPrice('maxPrice'),
+    ...paginationQueryShape,
   })
   .superRefine((data, ctx) => {
     if (
@@ -237,4 +296,5 @@ export type EventIdParam = z.infer<typeof eventIdParamSchema>;
 export type CreateEventInput = z.infer<typeof createEventSchema>;
 export type UpdateEventInput = z.infer<typeof updateEventSchema>;
 export type AddSeatsInput = z.infer<typeof addSeatsSchema>;
+export type ListEventsQuery = z.infer<typeof listEventsQuerySchema>;
 export type SearchEventsQuery = z.infer<typeof searchEventsQuerySchema>;

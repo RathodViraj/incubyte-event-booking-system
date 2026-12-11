@@ -3,10 +3,12 @@ import {
   AddSeatsInput,
   CreateEventInput,
   EventIdParam,
+  ListEventsQuery,
   SearchEventsQuery,
   UpdateEventInput,
 } from './event.schema';
 import { EventService } from './event.service';
+import { DEFAULT_EVENTS_LIMIT, DEFAULT_EVENTS_PAGE } from './event.types';
 
 export class EventController {
   constructor(private readonly eventService: EventService) {}
@@ -35,10 +37,15 @@ export class EventController {
     next: NextFunction
   ): Promise<void> => {
     try {
-      const events = await this.eventService.listUpcomingEvents();
+      const query = (res.locals.validatedQuery ??
+        {}) as Partial<ListEventsQuery>;
+      const result = await this.eventService.listUpcomingEvents({
+        page: query.page ?? DEFAULT_EVENTS_PAGE,
+        limit: query.limit ?? DEFAULT_EVENTS_LIMIT,
+      });
       res.status(200).json({
         success: true,
-        data: { events },
+        data: result,
       });
     } catch (error) {
       next(error);
@@ -51,11 +58,18 @@ export class EventController {
     next: NextFunction
   ): Promise<void> => {
     try {
-      const filters = (res.locals.validatedQuery ?? {}) as SearchEventsQuery;
-      const events = await this.eventService.searchEvents(filters);
+      const {
+        page = DEFAULT_EVENTS_PAGE,
+        limit = DEFAULT_EVENTS_LIMIT,
+        ...filters
+      } = (res.locals.validatedQuery ?? {}) as Partial<SearchEventsQuery>;
+      const result = await this.eventService.searchEvents(filters, {
+        page,
+        limit,
+      });
       res.status(200).json({
         success: true,
-        data: { events },
+        data: result,
       });
     } catch (error) {
       next(error);
