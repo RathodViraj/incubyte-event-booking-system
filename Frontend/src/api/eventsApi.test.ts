@@ -240,4 +240,78 @@ describe('eventsApi', () => {
     const deleted = await eventsApi.deleteEvent('evt-9');
     expect(deleted).toEqual({ id: 'evt-9' });
   });
+
+  it('creates an event with multipart FormData when image files are attached and calls separate image endpoints', async () => {
+    const sampleImage = {
+      id: 'img-1',
+      eventId: 'evt-9',
+      url: '/api/uploads/events/evt-9/poster.png',
+      originalFilename: 'poster.png',
+      mimeType: 'image/png',
+      sizeBytes: 500,
+      isPrimary: true,
+      sortOrder: 0,
+      createdAt: '',
+      updatedAt: '',
+    };
+
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValueOnce({
+        ok: true,
+        status: 201,
+        json: async () => ({
+          success: true,
+          data: {
+            event: {
+              id: 'evt-9',
+              eventCode: 'IMG-9',
+              name: 'Image Event',
+              venue: 'Hall',
+              category: 'art',
+              eventStart: '2027-07-10T18:00:00.000Z',
+              ticketPrice: 100,
+              availableSeats: 20,
+              createdAt: '',
+              updatedAt: '',
+            },
+          },
+        }),
+      })
+      .mockResolvedValueOnce({
+        ok: true,
+        status: 200,
+        json: async () => ({
+          success: true,
+          data: {
+            eventId: 'evt-9',
+            images: [sampleImage],
+            primaryImage: sampleImage,
+          },
+        }),
+      });
+    vi.stubGlobal('fetch', fetchMock);
+
+    const file = new File(['png'], 'poster.png', { type: 'image/png' });
+    await eventsApi.createEvent(
+      {
+        eventCode: 'IMG-9',
+        name: 'Image Event',
+        venue: 'Hall',
+        category: 'art',
+        eventStart: '2027-07-10T18:00:00.000Z',
+        gstRate: 18,
+        ticketClasses: [{ name: 'General', price: 100, availableSeats: 20 }],
+      },
+      [file]
+    );
+
+    const [, createInit] = fetchMock.mock.calls[0];
+    expect(createInit.body).toBeInstanceOf(FormData);
+    expect((createInit.headers as Headers).get('Content-Type')).toBeNull();
+
+    const imgRes = await eventsApi.getEventImages('evt-9');
+    expect(imgRes.images).toEqual([sampleImage]);
+    expect(fetchMock.mock.calls[1][0]).toMatch(/\/events\/evt-9\/images$/);
+  });
 });

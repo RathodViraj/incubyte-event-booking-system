@@ -186,3 +186,34 @@ export interface EventResponseData {
 export interface DeleteEventResponseData {
   id: string;
 }
+
+export interface EventImage {
+  id: string;
+  eventId: string;
+  url: string;
+  originalFilename: string;
+  mimeType: string;
+  sizeBytes: number;
+  isPrimary: boolean;
+  sortOrder: number;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface EventImagesResponseData {
+  eventId: string;
+  images: EventImage[];
+  primaryImage: EventImage | null;
+}
+
+export interface ReplaceEventImageResponseData {
+  image: EventImage;
+  images: EventImage[];
+  primaryImage: EventImage | null;
+}
+
+export interface DeleteEventImageResponseData {
+  deletedImageId: string;
+  images: EventImage[];
+  primaryImage: EventImage | null;
+}

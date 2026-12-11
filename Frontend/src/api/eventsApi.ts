@@ -1,10 +1,14 @@
 import type {
   CreateEventRequest,
+  DeleteEventImageResponseData,
   DeleteEventResponseData,
+  EventImage,
+  EventImagesResponseData,
   EventItem,
   EventResponseData,
   EventSearchFilters,
   EventsListResponseData,
+  ReplaceEventImageResponseData,
   UpdateEventRequest,
 } from '../types/api';
 import { apiRequest } from './client';
@@ -52,6 +56,40 @@ function appendPaginationParams(
   params.set('limit', String(limit));
 }
 
+function buildEventMultipartBody(
+  payload: CreateEventRequest,
+  files: File[]
+): FormData {
+  const formData = new FormData();
+  formData.append('eventCode', payload.eventCode);
+  formData.append('name', payload.name);
+  formData.append('venue', payload.venue);
+  formData.append('category', payload.category);
+  formData.append('eventStart', payload.eventStart);
+
+  if (payload.googleMapsUrl) {
+    formData.append('googleMapsUrl', payload.googleMapsUrl);
+  }
+  if (payload.gstRate !== undefined) {
+    formData.append('gstRate', String(payload.gstRate));
+  }
+  if (payload.ticketClasses !== undefined) {
+    formData.append('ticketClasses', JSON.stringify(payload.ticketClasses));
+  } else {
+    if (payload.ticketPrice !== undefined) {
+      formData.append('ticketPrice', String(payload.ticketPrice));
+    }
+    if (payload.availableSeats !== undefined) {
+      formData.append('availableSeats', String(payload.availableSeats));
+    }
+  }
+
+  for (const file of files) {
+    formData.append('images', file);
+  }
+  return formData;
+}
+
 export const eventsApi = {
   listUpcoming(
     options: EventsPaginationOptions = {}
@@ -84,10 +122,15 @@ export const eventsApi = {
     );
   },
 
-  async createEvent(payload: CreateEventRequest): Promise<EventItem> {
+  async createEvent(
+    payload: CreateEventRequest,
+    files: File[] = []
+  ): Promise<EventItem> {
+    const body =
+      files.length > 0 ? buildEventMultipartBody(payload, files) : payload;
     const data = await apiRequest<EventResponseData>('/events', {
       method: 'POST',
-      body: payload,
+      body,
     });
     return data.event;
   },
@@ -122,5 +165,82 @@ export const eventsApi = {
       }
     );
     return data.event;
+  },
+
+  getEventImages(
+    eventId: string,
+    signal?: AbortSignal
+  ): Promise<EventImagesResponseData> {
+    return apiRequest<EventImagesResponseData>(`/events/${eventId}/images`, {
+      method: 'GET',
+      signal,
+    });
+  },
+
+  getPrimaryEventImage(
+    eventId: string,
+    signal?: AbortSignal
+  ): Promise<{ eventId: string; primaryImage: EventImage | null }> {
+    return apiRequest<{ eventId: string; primaryImage: EventImage | null }>(
+      `/events/${eventId}/images/primary`,
+      {
+        method: 'GET',
+        signal,
+      }
+    );
+  },
+
+  uploadEventImages(
+    eventId: string,
+    files: File[]
+  ): Promise<EventImagesResponseData> {
+    const formData = new FormData();
+    for (const file of files) {
+      formData.append('images', file);
+    }
+    return apiRequest<EventImagesResponseData>(`/events/${eventId}/images`, {
+      method: 'POST',
+      body: formData,
+    });
+  },
+
+  replaceEventImage(
+    eventId: string,
+    imageId: string,
+    file: File
+  ): Promise<ReplaceEventImageResponseData> {
+    const formData = new FormData();
+    formData.append('image', file);
+    return apiRequest<ReplaceEventImageResponseData>(
+      `/events/${eventId}/images/${imageId}`,
+      {
+        method: 'PUT',
+        body: formData,
+      }
+    );
+  },
+
+  setPrimaryEventImage(
+    eventId: string,
+    imageId: string
+  ): Promise<EventImagesResponseData> {
+    return apiRequest<EventImagesResponseData>(
+      `/events/${eventId}/images/${imageId}/primary`,
+      {
+        method: 'PATCH',
+      }
+    );
+  },
+
+  deleteEventImage(
+    eventId: string,
+    imageId: string
+  ): Promise<DeleteEventImageResponseData> {
+    return apiRequest<DeleteEventImageResponseData>(
+      `/events/${eventId}/images/${imageId}`,
+      {
+        method: 'DELETE',
+      }
+    );
   },
 };

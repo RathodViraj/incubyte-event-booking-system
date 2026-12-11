@@ -40,6 +40,19 @@ export function getApiBaseUrl(): string {
   return rawBaseUrl.replace(/\/+$/, '');
 }
 
+export function resolveAssetUrl(pathOrUrl: string): string {
+  if (!pathOrUrl) {
+    return '';
+  }
+  if (/^https?:\/\//i.test(pathOrUrl) || pathOrUrl.startsWith('blob:')) {
+    return pathOrUrl;
+  }
+  const baseUrl = getApiBaseUrl();
+  const origin = baseUrl.replace(/\/api$/i, '');
+  const normalized = pathOrUrl.startsWith('/') ? pathOrUrl : `/${pathOrUrl}`;
+  return `${origin}${normalized}`;
+}
+
 export interface ApiRequestOptions {
   method?: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE';
   body?: unknown;
@@ -54,8 +67,14 @@ export async function apiRequest<T>(
 ): Promise<T> {
   const { method = 'GET', body, headers = {}, auth = true, signal } = options;
 
+  const isFormData =
+    typeof FormData !== 'undefined' && body instanceof FormData;
   const requestHeaders = new Headers(headers);
-  if (body !== undefined && !requestHeaders.has('Content-Type')) {
+  if (
+    body !== undefined &&
+    !isFormData &&
+    !requestHeaders.has('Content-Type')
+  ) {
     requestHeaders.set('Content-Type', 'application/json');
   }
 
@@ -74,7 +93,12 @@ export async function apiRequest<T>(
     response = await fetch(url, {
       method,
       headers: requestHeaders,
-      body: body !== undefined ? JSON.stringify(body) : undefined,
+      body:
+        body === undefined
+          ? undefined
+          : isFormData
+            ? (body as FormData)
+            : JSON.stringify(body),
       signal,
     });
   } catch (error) {

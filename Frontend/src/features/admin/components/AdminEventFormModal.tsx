@@ -4,6 +4,7 @@ import { eventsApi } from '../../../api/eventsApi';
 import { Button } from '../../../components/Button';
 import { CloseIcon } from '../../../components/Icons';
 import type { EventItem } from '../../../types/api';
+import { AdminEventImagesSection } from './AdminEventImagesSection';
 import {
   MAX_TICKET_CLASSES,
   MIN_TICKET_CLASSES,
@@ -75,6 +76,7 @@ export function AdminEventFormModal({
   const [errors, setErrors] = useState<AdminEventFormErrors>({});
   const [serverError, setServerError] = useState<string | null>(null);
   const [serverDetails, setServerDetails] = useState<string[]>([]);
+  const [stagedImageFiles, setStagedImageFiles] = useState<File[]>([]);
   const [isSubmitting, setIsSubmitting] = useState(false);
 
   useEffect(() => {
@@ -189,7 +191,9 @@ export function AdminEventFormModal({
     try {
       const saved =
         mode === 'create'
-          ? await eventsApi.createEvent(payload)
+          ? stagedImageFiles.length > 0
+            ? await eventsApi.createEvent(payload, stagedImageFiles)
+            : await eventsApi.createEvent(payload)
           : await eventsApi.updateEvent(initialEvent!.id, payload);
       onSuccess(saved);
     } catch (error) {
@@ -563,6 +567,14 @@ export function AdminEventFormModal({
               })}
             </div>
           </div>
+
+          <AdminEventImagesSection
+            mode={mode}
+            eventId={initialEvent?.id}
+            stagedFiles={stagedImageFiles}
+            onStagedFilesChange={setStagedImageFiles}
+            disabled={isSubmitting}
+          />
 
           <div className="flex flex-wrap items-center justify-end gap-3 pt-3">
             <Button

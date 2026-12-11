@@ -2,6 +2,7 @@ import { Button } from '../../../components/Button';
 import { CalendarIcon, MapPinIcon } from '../../../components/Icons';
 import type { EventItem } from '../../../types/api';
 import { formatCurrency, formatEventDateTime } from '../../../utils/formatters';
+import { EventImageCarousel } from './EventImageCarousel';
 
 interface EventTicketCardProps {
   event: EventItem;
@@ -60,70 +61,73 @@ export function EventTicketCard({
 
   return (
     <article className="group relative flex flex-col sm:flex-row rounded-2xl border border-[var(--border-hairline)] bg-[var(--surface-elevated)] shadow-xs transition-all duration-200 hover:border-[var(--border-strong)] hover:shadow-[var(--shadow-ticket)]">
-      {/* Main event metadata */}
-      <div className="flex-1 p-5 sm:p-6 flex flex-col justify-between">
-        <div>
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <div className="flex items-center gap-2">
-              <span className="font-mono text-xs font-semibold tracking-wider text-[var(--accent)]">
-                {event.eventCode}
-              </span>
-              <span className="text-[var(--border-strong)]">/</span>
-              <span className="rounded-md bg-[var(--surface-subtle)] px-2 py-0.5 font-mono text-[10px] font-medium uppercase tracking-wider text-[var(--ink-muted)]">
-                {event.category}
+      {/* Main event media + metadata */}
+      <div className="flex-1 flex flex-col justify-between min-w-0">
+        <EventImageCarousel eventId={event.id} eventName={event.name} />
+        <div className="flex-1 p-5 sm:p-6 flex flex-col justify-between">
+          <div>
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="flex items-center gap-2">
+                <span className="font-mono text-xs font-semibold tracking-wider text-[var(--accent)]">
+                  {event.eventCode}
+                </span>
+                <span className="text-[var(--border-strong)]">/</span>
+                <span className="rounded-md bg-[var(--surface-subtle)] px-2 py-0.5 font-mono text-[10px] font-medium uppercase tracking-wider text-[var(--ink-muted)]">
+                  {event.category}
+                </span>
+              </div>
+
+              <span
+                className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 font-mono text-[10px] font-semibold uppercase tracking-wider ${statusBadge.classes}`}
+              >
+                <span className="h-1.5 w-1.5 rounded-full bg-current" />
+                {statusBadge.label}
               </span>
             </div>
 
-            <span
-              className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 font-mono text-[10px] font-semibold uppercase tracking-wider ${statusBadge.classes}`}
-            >
-              <span className="h-1.5 w-1.5 rounded-full bg-current" />
-              {statusBadge.label}
-            </span>
+            <h3 className="mt-3.5 font-display text-xl font-bold tracking-tight text-[var(--ink-primary)] leading-snug">
+              {event.name}
+            </h3>
           </div>
 
-          <h3 className="mt-3.5 font-display text-xl font-bold tracking-tight text-[var(--ink-primary)] leading-snug">
-            {event.name}
-          </h3>
-        </div>
+          <div className="mt-4 space-y-2 text-sm text-[var(--ink-muted)]">
+            <div className="flex items-center gap-2">
+              <MapPinIcon className="h-4 w-4 shrink-0 text-[var(--ink-subtle)]" />
+              {event.googleMapsUrl ? (
+                <a
+                  href={event.googleMapsUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  title="Open venue in Google Maps"
+                  className="truncate underline decoration-dotted underline-offset-4 hover:text-[var(--accent)] transition-colors"
+                >
+                  {event.venue}
+                </a>
+              ) : (
+                <span className="truncate">{event.venue}</span>
+              )}
+            </div>
+            <div className="flex items-center gap-2">
+              <CalendarIcon className="h-4 w-4 shrink-0 text-[var(--ink-subtle)]" />
+              <span className="font-mono text-xs">
+                {date}
+                {time ? ` · ${time}` : ''}
+              </span>
+            </div>
 
-        <div className="mt-4 space-y-2 text-sm text-[var(--ink-muted)]">
-          <div className="flex items-center gap-2">
-            <MapPinIcon className="h-4 w-4 shrink-0 text-[var(--ink-subtle)]" />
-            {event.googleMapsUrl ? (
-              <a
-                href={event.googleMapsUrl}
-                target="_blank"
-                rel="noopener noreferrer"
-                title="Open venue in Google Maps"
-                className="truncate underline decoration-dotted underline-offset-4 hover:text-[var(--accent)] transition-colors"
-              >
-                {event.venue}
-              </a>
-            ) : (
-              <span className="truncate">{event.venue}</span>
+            {classes.length > 0 && (
+              <div className="flex flex-wrap gap-1.5 pt-1">
+                {classes.map((tc) => (
+                  <span
+                    key={tc.id}
+                    className="rounded-md border border-[var(--border-hairline)] bg-[var(--surface-canvas)] px-2 py-0.5 font-mono text-[10px] text-[var(--ink-muted)]"
+                  >
+                    {tc.name} · {formatCurrency(tc.price)} ({tc.availableSeats})
+                  </span>
+                ))}
+              </div>
             )}
           </div>
-          <div className="flex items-center gap-2">
-            <CalendarIcon className="h-4 w-4 shrink-0 text-[var(--ink-subtle)]" />
-            <span className="font-mono text-xs">
-              {date}
-              {time ? ` · ${time}` : ''}
-            </span>
-          </div>
-
-          {classes.length > 0 && (
-            <div className="flex flex-wrap gap-1.5 pt-1">
-              {classes.map((tc) => (
-                <span
-                  key={tc.id}
-                  className="rounded-md border border-[var(--border-hairline)] bg-[var(--surface-canvas)] px-2 py-0.5 font-mono text-[10px] text-[var(--ink-muted)]"
-                >
-                  {tc.name} · {formatCurrency(tc.price)} ({tc.availableSeats})
-                </span>
-              ))}
-            </div>
-          )}
         </div>
       </div>
 

@@ -1,6 +1,7 @@
-import { render, screen } from '@testing-library/react';
+import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { eventsApi } from '../../../api/eventsApi';
 import type { EventItem } from '../../../types/api';
 import { EventTicketCard } from './EventTicketCard';
 
@@ -43,6 +44,15 @@ const baseUpcomingEvent: EventItem = {
 };
 
 describe('EventTicketCard', () => {
+  beforeEach(() => {
+    vi.restoreAllMocks();
+    vi.spyOn(eventsApi, 'getEventImages').mockResolvedValue({
+      eventId: 'evt-1',
+      images: [],
+      primaryImage: null,
+    });
+  });
+
   it('renders event metadata, INR price, ticket classes, GST note, and enabled Reserve Pass button', async () => {
     const user = userEvent.setup();
     const onSelect = vi.fn();
@@ -74,6 +84,9 @@ describe('EventTicketCard', () => {
     expect(button).toBeEnabled();
     await user.click(button);
     expect(onSelect).toHaveBeenCalledWith(baseUpcomingEvent);
+    await waitFor(() => {
+      expect(eventsApi.getEventImages).toHaveBeenCalled();
+    });
   });
 
   it('renders venue as an external Google Maps link when googleMapsUrl is configured', () => {

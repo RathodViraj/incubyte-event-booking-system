@@ -305,25 +305,25 @@ and the commit is pushed to the remote repository.
 
 ### Frontend
 
-- [ ] Add image upload controls to the existing event creation form.
-- [ ] Display image previews before submitting the event.
-- [ ] Allow admins to upload a maximum of 3 images.
-- [ ] Clearly identify the primary image.
-- [ ] Add image management to the existing event update form.
-- [ ] Allow admins to remove and replace uploaded images.
-- [ ] Display event images in the event details/booking card.
-- [ ] Display one image at a time.
-- [ ] Implement sliding animation between event images.
-- [ ] Add image navigation controls or indicators.
-- [ ] Fetch event images using the separate image retrieval API.
-- [ ] Avoid fetching images through event list/search APIs.
-- [ ] Handle image loading and failure states.
-- [ ] Test image preview and upload.
-- [ ] Test the 3-image limit.
-- [ ] Test image removal and replacement.
-- [ ] Test primary image display.
-- [ ] Test image carousel navigation and sliding animation.
-- [ ] Run tests, review changes, commit and push the frontend image
+- [x] Add image upload controls to the existing event creation form.
+- [x] Display image previews before submitting the event.
+- [x] Allow admins to upload a maximum of 3 images.
+- [x] Clearly identify the primary image.
+- [x] Add image management to the existing event update form.
+- [x] Allow admins to remove and replace uploaded images.
+- [x] Display event images in the event details/booking card.
+- [x] Display one image at a time.
+- [x] Implement sliding animation between event images.
+- [x] Add image navigation controls or indicators.
+- [x] Fetch event images using the separate image retrieval API.
+- [x] Avoid fetching images through event list/search APIs.
+- [x] Handle image loading and failure states.
+- [x] Test image preview and upload.
+- [x] Test the 3-image limit.
+- [x] Test image removal and replacement.
+- [x] Test primary image display.
+- [x] Test image carousel navigation and sliding animation.
+- [x] Run tests, review changes, commit and push the frontend image
     management module.
 
 ## 13. Downloadable booking ticket
