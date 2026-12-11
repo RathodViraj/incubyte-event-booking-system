@@ -116,4 +116,82 @@ describe('bookingsApi', () => {
     expect(url).toMatch(/\/bookings\/bkg-1\/cancel$/);
     expect(init.method).toBe('POST');
   });
+
+  it('fetches downloadable ticket payload via GET /bookings/:id/ticket', async () => {
+    const sampleTicket = {
+      bookingId: 'bkg-1',
+      eventId: 'evt-1',
+      eventCode: 'CONF-2027',
+      eventName: 'TypeScript Summit',
+      venue: 'Grand Hall',
+      category: 'conference',
+      eventStart: '2027-05-15T18:00:00.000Z',
+      googleMapsUrl: 'https://maps.google.com/?q=Grand+Hall',
+      bookedAt: '2026-12-11T10:00:00.000Z',
+      status: 'confirmed' as const,
+      ticketClassId: 'tc-1',
+      ticketClassName: 'VIP',
+      tickets: 10,
+      unitPrice: 1000,
+      baseAmount: 10000,
+      gstRate: 18,
+      gstAmount: 1800,
+      totalPrice: 11800,
+      currency: 'INR' as const,
+      primaryImageUrl: '/api/uploads/events/evt-1/cover.png',
+      qrPayload: {
+        v: 1 as const,
+        type: 'billet_ticket' as const,
+        bookingId: 'bkg-1',
+        eventId: 'evt-1',
+        eventCode: 'CONF-2027',
+        ticketClassId: 'tc-1',
+        ticketClassName: 'VIP',
+        tickets: 10,
+        bookedAt: '2026-12-11T10:00:00.000Z',
+        sig: 'a'.repeat(64),
+      },
+      qrCodeDataUrl: 'data:image/png;base64,iVBORw0KGgo=',
+    };
+
+    const fetchMock = vi.fn().mockResolvedValue({
+      ok: true,
+      status: 200,
+      json: async () => ({
+        success: true,
+        data: { ticket: sampleTicket },
+      }),
+    });
+    vi.stubGlobal('fetch', fetchMock);
+
+    const ticket = await bookingsApi.getBookingTicket('bkg-1');
+
+    expect(ticket).toEqual(sampleTicket);
+    const [url, init] = fetchMock.mock.calls[0];
+    expect(url).toMatch(/\/bookings\/bkg-1\/ticket$/);
+    expect(init.method).toBe('GET');
+  });
+
+  it('propagates 403 unauthorized errors from GET /bookings/:id/ticket', async () => {
+    const fetchMock = vi.fn().mockResolvedValue({
+      ok: false,
+      status: 403,
+      json: async () => ({
+        success: false,
+        error: {
+          code: 50006,
+          message: 'Only the booking owner can perform this action',
+        },
+      }),
+    });
+    vi.stubGlobal('fetch', fetchMock);
+
+    await expect(
+      bookingsApi.getBookingTicket('bkg-other')
+    ).rejects.toMatchObject({
+      status: 403,
+      code: 50006,
+      message: 'Only the booking owner can perform this action',
+    });
+  });
 });

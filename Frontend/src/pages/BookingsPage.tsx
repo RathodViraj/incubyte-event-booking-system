@@ -5,6 +5,7 @@ import { ApiClientError } from '../api/client';
 import { Button } from '../components/Button';
 import { useAuth } from '../features/auth/AuthContext';
 import { BookingStubCard } from '../features/bookings/components/BookingStubCard';
+import { downloadTicketImage } from '../features/bookings/ticketRenderer';
 import type { Booking } from '../types/api';
 
 type BookingFilterTab = 'all' | 'confirmed' | 'cancelled';
@@ -16,6 +17,7 @@ export function BookingsPage() {
   const [isLoading, setIsLoading] = useState(true);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [cancellingId, setCancellingId] = useState<string | null>(null);
+  const [downloadingId, setDownloadingId] = useState<string | null>(null);
   const [actionFeedback, setActionFeedback] = useState<{
     tone: 'success' | 'error';
     message: string;
@@ -68,7 +70,11 @@ export function BookingsPage() {
     try {
       const updated = await bookingsApi.cancelBooking(bookingId);
       setBookings((prev) =>
-        prev.map((item) => (item.id === bookingId ? updated : item))
+        prev.map((item) =>
+          item.id === bookingId
+            ? { ...updated, qrPayload: null, qrCodeDataUrl: null }
+            : item
+        )
       );
       setActionFeedback({
         tone: 'success',
@@ -86,6 +92,31 @@ export function BookingsPage() {
       });
     } finally {
       setCancellingId(null);
+    }
+  };
+
+  const handleDownloadTicket = async (bookingId: string) => {
+    setDownloadingId(bookingId);
+    setActionFeedback(null);
+    try {
+      const ticket = await bookingsApi.getBookingTicket(bookingId);
+      const filename = await downloadTicketImage(ticket);
+      setActionFeedback({
+        tone: 'success',
+        message: `Downloaded ticket pass (${filename}) covering ${ticket.tickets} ${
+          ticket.tickets === 1 ? 'ticket' : 'tickets'
+        }.`,
+      });
+    } catch (error) {
+      setActionFeedback({
+        tone: 'error',
+        message:
+          error instanceof ApiClientError
+            ? error.message
+            : 'Unable to generate downloadable ticket right now.',
+      });
+    } finally {
+      setDownloadingId(null);
     }
   };
 
@@ -202,7 +233,9 @@ export function BookingsPage() {
               key={booking.id}
               booking={booking}
               isCancelling={cancellingId === booking.id}
+              isDownloading={downloadingId === booking.id}
               onConfirmCancel={handleCancelBooking}
+              onDownloadTicket={handleDownloadTicket}
             />
           ))}
         </div>

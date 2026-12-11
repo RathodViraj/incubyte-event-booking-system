@@ -359,27 +359,27 @@ and the commit is pushed to the remote repository.
 
 ### Frontend
 
-- [ ] Add a Download Ticket button to the My Bookings page.
-- [ ] Call the ticket download API when the user clicks the button.
-- [ ] Generate/download one ticket image per booking.
-- [ ] Ensure a booking of 10 tickets still downloads only one image.
-- [ ] Design a readable downloadable ticket layout.
-- [ ] Display event metadata on the ticket.
-- [ ] Display booking metadata and booking reference.
-- [ ] Display selected ticket class and quantity.
-- [ ] Display the primary event image.
-- [ ] Display the generated QR code.
-- [ ] Display the pricing breakdown, including GST.
-- [ ] Ensure text and QR code remain readable in the downloaded image.
-- [ ] Ensure the downloaded ticket image has a consistent layout and
+- [x] Add a Download Ticket button to the My Bookings page.
+- [x] Call the ticket download API when the user clicks the button.
+- [x] Generate/download one ticket image per booking.
+- [x] Ensure a booking of 10 tickets still downloads only one image.
+- [x] Design a readable downloadable ticket layout.
+- [x] Display event metadata on the ticket.
+- [x] Display booking metadata and booking reference.
+- [x] Display selected ticket class and quantity.
+- [x] Display the primary event image.
+- [x] Display the generated QR code.
+- [x] Display the pricing breakdown, including GST.
+- [x] Ensure text and QR code remain readable in the downloaded image.
+- [x] Ensure the downloaded ticket image has a consistent layout and
     suitable resolution.
-- [ ] Test ticket download for a single-ticket booking.
-- [ ] Test ticket download for a multi-ticket booking.
-- [ ] Verify that only one image is downloaded per booking.
-- [ ] Test QR code scanning and payload readability.
-- [ ] Test unauthorized ticket download attempts.
-- [ ] Test ticket image layout and readability.
-- [ ] Run tests, review changes, commit and push the frontend ticket
+- [x] Test ticket download for a single-ticket booking.
+- [x] Test ticket download for a multi-ticket booking.
+- [x] Verify that only one image is downloaded per booking.
+- [x] Test QR code scanning and payload readability.
+- [x] Test unauthorized ticket download attempts.
+- [x] Test ticket image layout and readability.
+- [x] Run tests, review changes, commit and push the frontend ticket
     download module.
 
 ## 14. Event Description, Hype System and Booking Popularity Indicators

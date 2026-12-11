@@ -9,8 +9,9 @@ import {
   clearAuthSession,
   saveAuthSession,
 } from '../features/auth/authStorage';
+import * as ticketRenderer from '../features/bookings/ticketRenderer';
 import { ThemeProvider } from '../features/theme/ThemeContext';
-import type { Booking } from '../types/api';
+import type { Booking, DownloadableTicket } from '../types/api';
 import { BookingsPage } from './BookingsPage';
 
 function seedSession() {
@@ -52,6 +53,19 @@ const upcomingConfirmedBooking: Booking = {
   status: 'confirmed',
   bookedAt: '2026-12-11T09:00:00.000Z',
   updatedAt: '2026-12-11T09:00:00.000Z',
+  qrPayload: {
+    v: 1,
+    type: 'billet_ticket',
+    bookingId: 'bkg-1',
+    eventId: 'evt-1',
+    eventCode: 'EVT-101',
+    ticketClassId: 'tc-1',
+    ticketClassName: 'Gold',
+    tickets: 2,
+    bookedAt: '2026-12-11T09:00:00.000Z',
+    sig: 'c'.repeat(64),
+  },
+  qrCodeDataUrl: 'data:image/png;base64,iVBORw0KGgoUpcomingQR==',
   event: {
     id: 'evt-1',
     eventCode: 'EVT-101',
@@ -78,6 +92,8 @@ const alreadyCancelledBooking: Booking = {
   gstAmount: 0,
   totalPrice: 40,
   status: 'cancelled',
+  qrPayload: null,
+  qrCodeDataUrl: null,
   event: {
     ...upcomingConfirmedBooking.event!,
     id: 'evt-2',
@@ -225,6 +241,107 @@ describe('BookingsPage', () => {
       await screen.findByText(
         /booking cannot be cancelled after the event has started/i
       )
+    ).toBeInTheDocument();
+  });
+
+  it('shows the gate QR code on My Bookings only for confirmed bookings and downloads one ticket image on click', async () => {
+    const user = userEvent.setup();
+    const tenTicketBooking: Booking = {
+      ...upcomingConfirmedBooking,
+      id: 'bkg-10',
+      tickets: 10,
+      baseAmount: 5000,
+      gstAmount: 900,
+      totalPrice: 5900,
+      qrPayload: {
+        ...upcomingConfirmedBooking.qrPayload!,
+        bookingId: 'bkg-10',
+        tickets: 10,
+      },
+      qrCodeDataUrl: 'data:image/png;base64,iVBORw0KGgoTenQR==',
+    };
+
+    const ticketPayload: DownloadableTicket = {
+      bookingId: 'bkg-10',
+      eventId: 'evt-1',
+      eventCode: 'EVT-101',
+      eventName: 'Sonic Architecture Live',
+      venue: 'Barbican Annex',
+      category: 'music',
+      eventStart: '2027-08-20T19:00:00.000Z',
+      googleMapsUrl: 'https://maps.google.com/?q=Barbican+Annex',
+      bookedAt: '2026-12-11T09:00:00.000Z',
+      status: 'confirmed',
+      ticketClassId: 'tc-1',
+      ticketClassName: 'Gold',
+      tickets: 10,
+      unitPrice: 500,
+      baseAmount: 5000,
+      gstRate: 18,
+      gstAmount: 900,
+      totalPrice: 5900,
+      currency: 'INR',
+      primaryImageUrl: '/api/uploads/events/evt-1/cover.png',
+      qrPayload: tenTicketBooking.qrPayload!,
+      qrCodeDataUrl: 'data:image/png;base64,iVBORw0KGgoTenQR==',
+    };
+
+    vi.spyOn(bookingsApi, 'getMyBookings').mockResolvedValue([
+      tenTicketBooking,
+      alreadyCancelledBooking,
+    ]);
+    const getTicketSpy = vi
+      .spyOn(bookingsApi, 'getBookingTicket')
+      .mockResolvedValue(ticketPayload);
+    const downloadSpy = vi
+      .spyOn(ticketRenderer, 'downloadTicketImage')
+      .mockResolvedValue('billet-ticket-EVT-101-bkg-10.png');
+
+    renderBookingsPage();
+
+    const qrImg = await screen.findByAltText(/entry pass qr code/i);
+    expect(qrImg).toHaveAttribute(
+      'src',
+      'data:image/png;base64,iVBORw0KGgoTenQR=='
+    );
+    expect(screen.getAllByAltText(/entry pass qr code/i)).toHaveLength(1);
+    expect(
+      screen.getAllByRole('button', { name: /download ticket/i })
+    ).toHaveLength(1);
+
+    await user.click(screen.getByRole('button', { name: /download ticket/i }));
+
+    await waitFor(() => {
+      expect(getTicketSpy).toHaveBeenCalledWith('bkg-10');
+      expect(downloadSpy).toHaveBeenCalledTimes(1);
+      expect(downloadSpy).toHaveBeenCalledWith(ticketPayload);
+    });
+
+    expect(
+      await screen.findByText(/downloaded ticket pass.*10 tickets/i)
+    ).toBeInTheDocument();
+  });
+
+  it('displays an error alert if the ticket download API rejects an unauthorized request', async () => {
+    const user = userEvent.setup();
+    vi.spyOn(bookingsApi, 'getMyBookings').mockResolvedValue([
+      upcomingConfirmedBooking,
+    ]);
+    vi.spyOn(bookingsApi, 'getBookingTicket').mockRejectedValue(
+      new ApiClientError(
+        'Only the booking owner can perform this action',
+        403,
+        50006
+      )
+    );
+
+    renderBookingsPage();
+    await screen.findByRole('heading', { name: /sonic architecture live/i });
+
+    await user.click(screen.getByRole('button', { name: /download ticket/i }));
+
+    expect(
+      await screen.findByText(/only the booking owner can perform this action/i)
     ).toBeInTheDocument();
   });
 });

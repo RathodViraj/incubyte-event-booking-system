@@ -78,6 +78,46 @@ export interface Booking {
   bookedAt: string;
   updatedAt: string;
   event?: BookingEventSummary;
+  qrPayload?: TicketQrPayload | null;
+  qrCodeDataUrl?: string | null;
+}
+
+export interface TicketQrPayload {
+  v: 1;
+  type: 'billet_ticket';
+  bookingId: string;
+  eventId: string;
+  eventCode: string;
+  ticketClassId: string | null;
+  ticketClassName: string;
+  tickets: number;
+  bookedAt: string;
+  sig: string;
+}
+
+export interface DownloadableTicket {
+  bookingId: string;
+  eventId: string;
+  eventCode: string;
+  eventName: string;
+  venue: string;
+  category: string;
+  eventStart: string;
+  googleMapsUrl: string | null;
+  bookedAt: string;
+  status: BookingStatus;
+  ticketClassId: string | null;
+  ticketClassName: string;
+  tickets: number;
+  unitPrice: number;
+  baseAmount: number;
+  gstRate: number;
+  gstAmount: number;
+  totalPrice: number;
+  currency: CurrencyCode;
+  primaryImageUrl: string | null;
+  qrPayload: TicketQrPayload;
+  qrCodeDataUrl: string;
 }
 
 export interface ApiSuccessResponse<T> {
@@ -157,6 +197,10 @@ export interface BookingResponseData {
 
 export interface BookingsListResponseData {
   bookings: Booking[];
+}
+
+export interface TicketResponseData {
+  ticket: DownloadableTicket;
 }
 
 export interface CreateEventRequest {

@@ -12,14 +12,18 @@ interface BookingStubCardProps {
   booking: Booking;
   nowMs?: number;
   isCancelling: boolean;
+  isDownloading?: boolean;
   onConfirmCancel: (bookingId: string) => Promise<void>;
+  onDownloadTicket?: (bookingId: string) => Promise<void>;
 }
 
 export function BookingStubCard({
   booking,
   nowMs = Date.now(),
   isCancelling,
+  isDownloading = false,
   onConfirmCancel,
+  onDownloadTicket,
 }: BookingStubCardProps) {
   const [confirming, setConfirming] = useState(false);
 
@@ -118,26 +122,64 @@ export function BookingStubCard({
         <span className="h-4 w-4 -mr-2 sm:mr-0 sm:-mb-2 rounded-full border border-[var(--border-hairline)] bg-[var(--surface-canvas)]" />
       </div>
 
-      {/* Stub summary + GST breakdown + cancellation controls */}
-      <div className="sm:w-60 shrink-0 p-5 sm:p-6 flex flex-col justify-between gap-4 bg-[var(--surface-subtle)]/45 rounded-b-2xl sm:rounded-b-none sm:rounded-r-2xl">
-        <div className="space-y-1">
-          <p className="font-mono text-[10px] uppercase tracking-[0.18em] text-[var(--ink-subtle)]">
-            Total Paid (INR)
-          </p>
-          <p className="font-mono text-2xl font-bold text-[var(--ink-primary)]">
-            {formatCurrency(booking.totalPrice)}
-          </p>
-          <p className="font-mono text-xs text-[var(--ink-muted)]">
-            {booking.tickets} {booking.tickets === 1 ? 'ticket' : 'tickets'}
-            {booking.ticketClassName ? ` · ${booking.ticketClassName}` : ''}
-          </p>
-          <p className="font-mono text-[11px] text-[var(--ink-subtle)]">
-            Base {formatCurrency(baseAmount)} + GST ({gstRate}%){' '}
-            {formatCurrency(gstAmount)}
-          </p>
+      {/* Stub summary + Gate QR + GST breakdown + download & cancellation */}
+      <div className="sm:w-72 shrink-0 p-5 sm:p-6 flex flex-col justify-between gap-4 bg-[var(--surface-subtle)]/45 rounded-b-2xl sm:rounded-b-none sm:rounded-r-2xl">
+        <div className="space-y-3">
+          <div className="space-y-1">
+            <p className="font-mono text-[10px] uppercase tracking-[0.18em] text-[var(--ink-subtle)]">
+              Total Paid (INR)
+            </p>
+            <p className="font-mono text-2xl font-bold text-[var(--ink-primary)]">
+              {formatCurrency(booking.totalPrice)}
+            </p>
+            <p className="font-mono text-xs text-[var(--ink-muted)]">
+              {booking.tickets} {booking.tickets === 1 ? 'ticket' : 'tickets'}
+              {booking.ticketClassName ? ` · ${booking.ticketClassName}` : ''}
+            </p>
+            <p className="font-mono text-[11px] text-[var(--ink-subtle)]">
+              Base {formatCurrency(baseAmount)} + GST ({gstRate}%){' '}
+              {formatCurrency(gstAmount)}
+            </p>
+          </div>
+
+          {isConfirmed && booking.qrCodeDataUrl && (
+            <div className="flex items-center gap-3 rounded-xl border border-[var(--border-hairline)] bg-[var(--surface-elevated)] p-2.5">
+              <div className="shrink-0 rounded-lg border border-[var(--border-strong)] bg-white p-1.5 shadow-2xs">
+                <img
+                  src={booking.qrCodeDataUrl}
+                  alt={`Entry pass QR code for ${event?.name ?? booking.eventId}`}
+                  className="h-20 w-20 object-contain"
+                />
+              </div>
+              <div className="min-w-0 space-y-1">
+                <p className="font-mono text-[10px] font-semibold uppercase tracking-[0.16em] text-[var(--accent)]">
+                  Gate Check-In QR
+                </p>
+                <p className="text-xs leading-snug text-[var(--ink-muted)]">
+                  Scan at entry · admits{' '}
+                  <span className="font-mono font-semibold text-[var(--ink-primary)]">
+                    {booking.tickets}
+                  </span>
+                </p>
+              </div>
+            </div>
+          )}
         </div>
 
-        <div>
+        <div className="space-y-2.5">
+          {isConfirmed && onDownloadTicket && (
+            <Button
+              type="button"
+              variant="primary"
+              isLoading={isDownloading}
+              loadingLabel="Generating Pass..."
+              onClick={() => void onDownloadTicket(booking.id)}
+              className="w-full px-3 py-2 text-xs"
+            >
+              Download Ticket
+            </Button>
+          )}
+
           {canCancel ? (
             confirming ? (
               <div className="space-y-2">

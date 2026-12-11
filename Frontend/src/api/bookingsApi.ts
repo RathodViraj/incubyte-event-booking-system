@@ -2,6 +2,8 @@ import type {
   Booking,
   BookingResponseData,
   BookingsListResponseData,
+  DownloadableTicket,
+  TicketResponseData,
 } from '../types/api';
 import { apiRequest } from './client';
 
@@ -37,5 +39,15 @@ export const bookingsApi = {
       }
     );
     return data.booking;
+  },
+
+  async getBookingTicket(bookingId: string): Promise<DownloadableTicket> {
+    const data = await apiRequest<TicketResponseData>(
+      `/bookings/${bookingId}/ticket`,
+      {
+        method: 'GET',
+      }
+    );
+    return data.ticket;
   },
 };
