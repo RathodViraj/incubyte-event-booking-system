@@ -1,0 +1,40 @@
+import { Router } from 'express';
+import { authenticate } from '../../middleware/authenticate';
+import { validateRequest } from '../../middleware/validateRequest';
+import { eventIdParamSchema } from '../events/event.schema';
+import { BookingController } from './booking.controller';
+import { PrismaBookingRepository } from './booking.repository';
+import { bookTicketsSchema } from './booking.schema';
+import { BookingService } from './booking.service';
+
+export function createDefaultBookingController(): BookingController {
+  return new BookingController(
+    new BookingService(new PrismaBookingRepository())
+  );
+}
+
+export function createEventBookingRouter(
+  controller: BookingController = createDefaultBookingController()
+): Router {
+  const router = Router();
+
+  router.post(
+    '/:id/book',
+    authenticate,
+    validateRequest({ params: eventIdParamSchema, body: bookTicketsSchema }),
+    controller.bookTickets
+  );
+
+  return router;
+}
+
+export function createBookingRouter(
+  controller: BookingController = createDefaultBookingController()
+): Router {
+  const router = Router();
+
+  router.use(authenticate);
+  router.get('/me', controller.getMyBookings);
+
+  return router;
+}

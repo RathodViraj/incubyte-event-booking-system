@@ -101,30 +101,30 @@ and the commit is pushed to the remote repository.
 
 ## 6. Booking module
 
--   [ ] Write unit tests for booking business rules before
+-   [x] Write unit tests for booking business rules before
     implementation.
--   [ ] Write integration tests for booking API behaviour.
--   [ ] Validate ticket quantity as a positive integer.
--   [ ] Reject zero, negative, fractional, missing and non-numeric
+-   [x] Write integration tests for booking API behaviour.
+-   [x] Validate ticket quantity as a positive integer.
+-   [x] Reject zero, negative, fractional, missing and non-numeric
     ticket quantities.
--   [ ] Reject booking when requested quantity exceeds available seats.
--   [ ] Reject booking for past or already-started events.
--   [ ] Reject booking for sold-out events.
--   [ ] Implement concurrency-safe seat decrement using a PostgreSQL
+-   [x] Reject booking when requested quantity exceeds available seats.
+-   [x] Reject booking for past or already-started events.
+-   [x] Reject booking for sold-out events.
+-   [x] Implement concurrency-safe seat decrement using a PostgreSQL
     transaction and atomic conditional update or equivalent.
--   [ ] Create booking record in the same transaction as seat decrement.
--   [ ] Store ticket quantity, booking timestamp, confirmed status and
+-   [x] Create booking record in the same transaction as seat decrement.
+-   [x] Store ticket quantity, booking timestamp, confirmed status and
     total price.
--   [ ] Snapshot the ticket price at booking time.
--   [ ] Ensure transaction rollback leaves seats unchanged if booking
+-   [x] Snapshot the ticket price at booking time.
+-   [x] Ensure transaction rollback leaves seats unchanged if booking
     creation fails.
--   [ ] Add tests for exact available-seat boundary.
--   [ ] Add tests for multiple simultaneous booking attempts and
+-   [x] Add tests for exact available-seat boundary.
+-   [x] Add tests for multiple simultaneous booking attempts and
     overselling prevention.
--   [ ] Implement `GET /api/bookings/me`.
--   [ ] Ensure users can only view their own bookings.
--   [ ] Add tests for empty booking history and multiple bookings.
--   [ ] Run tests, review changes, commit and push the booking module.
+-   [x] Implement `GET /api/bookings/me`.
+-   [x] Ensure users can only view their own bookings.
+-   [x] Add tests for empty booking history and multiple bookings.
+-   [x] Run tests, review changes, commit and push the booking module.
 
 ## 7. Booking cancellation module
 

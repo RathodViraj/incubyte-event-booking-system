@@ -2,7 +2,7 @@
 
 A full-stack Event Ticket Booking System built with Node.js, TypeScript, Express, PostgreSQL (Neon), Prisma ORM, React, Vite, and Tailwind CSS.
 
-> **Current Status:** Module 5 (Event management module) implemented and verified.
+> **Current Status:** Module 6 (Booking module) implemented and verified.
 
 ## Project Structure
 
@@ -199,3 +199,24 @@ Atomically adds seats to an event.
 - **Request Body**: `{ "seats": 50 }` (integer `>= 1`).
 - **Success (`200 OK`)**: `{ "success": true, "data": { "event": { ... } } }`.
 - **Errors**: `404` (`40001` `EVENT_NOT_FOUND`), `422` (`10008` `VALIDATION_ERROR`).
+
+## Booking Endpoints
+
+All booking endpoints require a valid Bearer JWT (`Authorization: Bearer <jwt>`).
+
+### `POST /api/events/:id/book` (Authenticated)
+
+Atomically books tickets for an upcoming event inside a PostgreSQL transaction using row-level locking (`SELECT ... FOR UPDATE`) to prevent overselling under concurrent requests.
+
+- **Request Body**: `{ "tickets": 2 }` (positive whole integer between `1` and `10`).
+- **Behavior**:
+  - Rejects past/already-started events (`400` `40004` `EVENT_ALREADY_STARTED`), sold-out events (`409` `40005` `EVENT_SOLD_OUT`), and requests exceeding `availableSeats` (`409` `50002` `INSUFFICIENT_SEATS`).
+  - Decrements `events.available_seats` and inserts the `bookings` row with `status = 'confirmed'` and `totalPrice = ticketPrice * tickets` (snapshotted at booking time) in the same transaction.
+- **Success (`201 Created`)**: `{ "success": true, "data": { "booking": { "id", "userId", "eventId", "tickets", "totalPrice", "status", "bookedAt", "updatedAt", "event": { ... } } } }`.
+- **Errors**: `401` (`20001`/`20002`/`20003`), `404` (`40001` `EVENT_NOT_FOUND`), `400` (`40004` `EVENT_ALREADY_STARTED`), `409` (`40005` `EVENT_SOLD_OUT`, `50002` `INSUFFICIENT_SEATS`), `422` (`10008` `VALIDATION_ERROR`).
+
+### `GET /api/bookings/me` (Authenticated)
+
+Lists only the authenticated user's bookings (ordered by `bookedAt` descending), including each booking's associated event details without exposing any other user's data.
+
+- **Success (`200 OK`)**: `{ "success": true, "data": { "bookings": [ ... ] } }`.
