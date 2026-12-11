@@ -1,0 +1,181 @@
+import { render, screen, waitFor } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { authApi } from '../../api/authApi';
+import { AuthProvider, useAuth } from './AuthContext';
+import { clearAuthSession, getAuthToken, saveAuthSession } from './authStorage';
+import type { User } from '../../types/api';
+
+function createJwt(payload: Record<string, unknown>): string {
+  const header = btoa(JSON.stringify({ alg: 'HS256', typ: 'JWT' }));
+  const body = btoa(JSON.stringify(payload));
+  return `${header}.${body}.sig`;
+}
+
+const sampleUser: User = {
+  id: 'u-1',
+  name: 'Grace Hopper',
+  email: 'grace@example.com',
+  role: 'user',
+  createdAt: '2026-12-10T00:00:00.000Z',
+  updatedAt: '2026-12-10T00:00:00.000Z',
+};
+
+function AuthProbe() {
+  const { user, isAuthenticated, isAdmin, login, register, logout } = useAuth();
+  return (
+    <div>
+      <span data-testid="auth-status">
+        {isAuthenticated ? 'authenticated' : 'guest'}
+      </span>
+      <span data-testid="auth-role">{isAdmin ? 'admin' : 'standard'}</span>
+      <span data-testid="auth-user">{user?.email ?? 'none'}</span>
+      <button
+        type="button"
+        onClick={() =>
+          void login({ email: 'grace@example.com', password: 'password123' })
+        }
+      >
+        Do Login
+      </button>
+      <button
+        type="button"
+        onClick={() =>
+          void register({
+            name: 'Grace Hopper',
+            email: 'grace@example.com',
+            password: 'password123',
+          })
+        }
+      >
+        Do Register
+      </button>
+      <button type="button" onClick={logout}>
+        Do Logout
+      </button>
+    </div>
+  );
+}
+
+describe('AuthContext', () => {
+  beforeEach(() => {
+    vi.restoreAllMocks();
+    clearAuthSession();
+  });
+
+  afterEach(() => {
+    clearAuthSession();
+  });
+
+  it('hydrates authenticated session from cookie on mount (page refresh)', () => {
+    const token = createJwt({
+      sub: 'admin-1',
+      email: 'admin@example.com',
+      role: 'admin',
+      exp: Math.floor(Date.now() / 1000) + 3600,
+    });
+    saveAuthSession({
+      token,
+      user: {
+        ...sampleUser,
+        id: 'admin-1',
+        email: 'admin@example.com',
+        role: 'admin',
+      },
+    });
+
+    render(
+      <AuthProvider>
+        <AuthProbe />
+      </AuthProvider>
+    );
+
+    expect(screen.getByTestId('auth-status')).toHaveTextContent(
+      'authenticated'
+    );
+    expect(screen.getByTestId('auth-role')).toHaveTextContent('admin');
+    expect(screen.getByTestId('auth-user')).toHaveTextContent(
+      'admin@example.com'
+    );
+  });
+
+  it('persists JWT in cookie on login and clears it on logout', async () => {
+    const user = userEvent.setup();
+    const token = createJwt({
+      sub: sampleUser.id,
+      email: sampleUser.email,
+      role: sampleUser.role,
+      exp: Math.floor(Date.now() / 1000) + 3600,
+    });
+
+    vi.spyOn(authApi, 'login').mockResolvedValue({
+      user: sampleUser,
+      token,
+    });
+
+    render(
+      <AuthProvider>
+        <AuthProbe />
+      </AuthProvider>
+    );
+
+    expect(screen.getByTestId('auth-status')).toHaveTextContent('guest');
+
+    await user.click(screen.getByRole('button', { name: /do login/i }));
+
+    await waitFor(() => {
+      expect(screen.getByTestId('auth-status')).toHaveTextContent(
+        'authenticated'
+      );
+    });
+    expect(getAuthToken()).toBe(token);
+    expect(localStorage.length).toBe(0);
+    expect(sessionStorage.length).toBe(0);
+
+    await user.click(screen.getByRole('button', { name: /do logout/i }));
+
+    expect(screen.getByTestId('auth-status')).toHaveTextContent('guest');
+    expect(getAuthToken()).toBeNull();
+  });
+
+  it('registers user and automatically signs in to store JWT cookie', async () => {
+    const user = userEvent.setup();
+    const token = createJwt({
+      sub: sampleUser.id,
+      email: sampleUser.email,
+      role: sampleUser.role,
+      exp: Math.floor(Date.now() / 1000) + 3600,
+    });
+
+    const registerSpy = vi
+      .spyOn(authApi, 'register')
+      .mockResolvedValue({ user: sampleUser });
+    const loginSpy = vi
+      .spyOn(authApi, 'login')
+      .mockResolvedValue({ user: sampleUser, token });
+
+    render(
+      <AuthProvider>
+        <AuthProbe />
+      </AuthProvider>
+    );
+
+    await user.click(screen.getByRole('button', { name: /do register/i }));
+
+    await waitFor(() => {
+      expect(screen.getByTestId('auth-status')).toHaveTextContent(
+        'authenticated'
+      );
+    });
+    expect(registerSpy).toHaveBeenCalledWith({
+      name: 'Grace Hopper',
+      email: 'grace@example.com',
+      password: 'password123',
+    });
+    expect(loginSpy).toHaveBeenCalledWith({
+      email: 'grace@example.com',
+      password: 'password123',
+    });
+    expect(getAuthToken()).toBe(token);
+  });
+});

@@ -1,18 +1,49 @@
+import { Navigate, Route, Routes } from 'react-router-dom';
+import { AppLayout } from './components/AppLayout';
+import { AuthProvider } from './features/auth/AuthContext';
+import { LoginPage } from './features/auth/pages/LoginPage';
+import { RegisterPage } from './features/auth/pages/RegisterPage';
+import { ThemeProvider } from './features/theme/ThemeContext';
+import { AdminPage } from './pages/AdminPage';
+import { BookingsPage } from './pages/BookingsPage';
+import { EventsPage } from './pages/EventsPage';
+import { NotFoundPage } from './pages/NotFoundPage';
+import { GuestOnlyRoute, ProtectedRoute } from './routes/ProtectedRoute';
+
+export function AppRoutes() {
+  return (
+    <Routes>
+      <Route path="/" element={<Navigate to="/events" replace />} />
+
+      <Route element={<GuestOnlyRoute />}>
+        <Route path="/login" element={<LoginPage />} />
+        <Route path="/register" element={<RegisterPage />} />
+      </Route>
+
+      <Route element={<AppLayout />}>
+        <Route path="/events" element={<EventsPage />} />
+
+        <Route element={<ProtectedRoute />}>
+          <Route path="/bookings" element={<BookingsPage />} />
+        </Route>
+
+        <Route element={<ProtectedRoute requiredRole="admin" />}>
+          <Route path="/admin" element={<AdminPage />} />
+        </Route>
+
+        <Route path="*" element={<NotFoundPage />} />
+      </Route>
+    </Routes>
+  );
+}
+
 export function App() {
   return (
-    <main className="min-h-screen bg-slate-950 text-slate-100 flex items-center justify-center p-6">
-      <div className="max-w-lg w-full rounded-2xl border border-slate-800 bg-slate-900 p-8 shadow-xl">
-        <span className="inline-block rounded-full bg-indigo-500/10 px-3 py-1 text-xs font-medium text-indigo-400 border border-indigo-500/20">
-          Module 1 Foundation
-        </span>
-        <h1 className="mt-4 text-2xl font-bold tracking-tight text-white">
-          Event Ticket Booking System
-        </h1>
-        <p className="mt-2 text-sm text-slate-400">
-          React, TypeScript, Vite, and Tailwind CSS are configured and ready.
-        </p>
-      </div>
-    </main>
+    <ThemeProvider>
+      <AuthProvider>
+        <AppRoutes />
+      </AuthProvider>
+    </ThemeProvider>
   );
 }
 

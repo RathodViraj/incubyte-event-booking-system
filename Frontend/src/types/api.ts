@@ -1,0 +1,90 @@
+export type UserRole = 'user' | 'admin';
+
+export interface User {
+  id: string;
+  name: string;
+  email: string;
+  role: UserRole;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface EventItem {
+  id: string;
+  eventCode: string;
+  name: string;
+  venue: string;
+  category: string;
+  eventStart: string;
+  ticketPrice: number;
+  availableSeats: number;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export type BookingStatus = 'confirmed' | 'cancelled';
+
+export interface BookingEventSummary {
+  id: string;
+  eventCode: string;
+  name: string;
+  venue: string;
+  category: string;
+  eventStart: string;
+  ticketPrice: number;
+  availableSeats: number;
+}
+
+export interface Booking {
+  id: string;
+  userId: string;
+  eventId: string;
+  tickets: number;
+  totalPrice: number;
+  status: BookingStatus;
+  bookedAt: string;
+  updatedAt: string;
+  event?: BookingEventSummary;
+}
+
+export interface ApiSuccessResponse<T> {
+  success: true;
+  data: T;
+}
+
+export interface ApiErrorDetail {
+  field?: string;
+  path?: string;
+  message: string;
+}
+
+export interface ApiErrorPayload {
+  code: number;
+  message: string;
+  details?: ApiErrorDetail[];
+}
+
+export interface ApiErrorResponse {
+  success: false;
+  error: ApiErrorPayload;
+}
+
+export interface RegisterRequest {
+  name: string;
+  email: string;
+  password: string;
+}
+
+export interface RegisterResponseData {
+  user: User;
+}
+
+export interface LoginRequest {
+  email: string;
+  password: string;
+}
+
+export interface LoginResponseData {
+  user: User;
+  token: string;
+}

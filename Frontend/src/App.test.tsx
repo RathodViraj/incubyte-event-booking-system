@@ -1,13 +1,20 @@
 import { render, screen } from '@testing-library/react';
+import { MemoryRouter } from 'react-router-dom';
 import { describe, expect, it } from 'vitest';
 import App from './App';
 
 describe('App', () => {
-  it('renders the application heading', () => {
-    render(<App />);
+  it('renders the upcoming events landing view by default', () => {
+    render(
+      <MemoryRouter initialEntries={['/']}>
+        <App />
+      </MemoryRouter>
+    );
 
     expect(
-      screen.getByRole('heading', { name: /event ticket booking system/i })
+      screen.getByRole('heading', {
+        name: /upcoming events & live seat inventory/i,
+      })
     ).toBeInTheDocument();
   });
 });

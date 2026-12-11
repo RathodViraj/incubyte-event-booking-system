@@ -141,23 +141,23 @@ and the commit is pushed to the remote repository.
 -   [x] Test rollback when cancellation fails.
 -   [x] Test unknown booking IDs.
 -   [x] Test that cancellation does not affect another event or booking.
--   [ ] Run tests, review changes, commit and push the cancellation
+-   [x] Run tests, review changes, commit and push the cancellation
     module.
 
 ## 8. Frontend foundation and authentication
 
--   [ ] Configure React Router.
--   [ ] Create shared layout and navigation components.
--   [ ] Create API client and typed request/response models.
--   [ ] Implement registration form.
--   [ ] Implement login form.
--   [ ] Display validation and API error messages.
--   [ ] Handle authentication state and page refresh.
--   [ ] Implement protected routes.
--   [ ] Implement role-aware navigation without treating frontend checks
+-   [x] Configure React Router.
+-   [x] Create shared layout and navigation components.
+-   [x] Create API client and typed request/response models.
+-   [x] Implement registration form.
+-   [x] Implement login form.
+-   [x] Display validation and API error messages.
+-   [x] Handle authentication state and page refresh.
+-   [x] Implement protected routes.
+-   [x] Implement role-aware navigation without treating frontend checks
     as authorization.
--   [ ] Test important form and navigation behaviour.
--   [ ] Commit and push the frontend authentication module.
+-   [x] Test important form and navigation behaviour.
+-   [x] Commit and push the frontend authentication module.
 
 ## 9. Frontend events and search
 
