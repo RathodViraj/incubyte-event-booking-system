@@ -3,6 +3,7 @@ import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ApiClientError } from '../api/client';
+import { bookingsApi } from '../api/bookingsApi';
 import { eventsApi } from '../api/eventsApi';
 import { AuthProvider } from '../features/auth/AuthContext';
 import {
@@ -375,5 +376,44 @@ describe('EventsPage', () => {
         signal: expect.any(AbortSignal),
       })
     );
+  });
+
+  it('opens booking modal on Reserve Pass, submits booking, and updates remaining seats on the card', async () => {
+    const user = userEvent.setup();
+    seedSession();
+    vi.spyOn(eventsApi, 'listUpcoming').mockResolvedValue(
+      makePageResponse([sampleEvents[0]])
+    );
+    vi.spyOn(bookingsApi, 'bookTickets').mockResolvedValue({
+      id: 'bkg-live-1',
+      userId: 'user-1',
+      eventId: 'evt-1',
+      tickets: 2,
+      totalPrice: 96,
+      status: 'confirmed',
+      bookedAt: '2026-12-11T15:00:00.000Z',
+      updatedAt: '2026-12-11T15:00:00.000Z',
+      event: {
+        ...sampleEvents[0],
+        availableSeats: 22,
+      },
+    });
+
+    renderEventsPage();
+
+    await screen.findByRole('heading', { name: /sonic architecture live/i });
+    await user.click(screen.getByRole('button', { name: /reserve pass/i }));
+
+    expect(screen.getByRole('dialog')).toBeInTheDocument();
+
+    const plusBtn = screen.getByRole('button', { name: /increase tickets/i });
+    await user.click(plusBtn);
+
+    await user.click(
+      screen.getByRole('button', { name: /confirm 2 tickets/i })
+    );
+
+    expect(await screen.findByText(/booking confirmed/i)).toBeInTheDocument();
+    expect(screen.getByText(/22 seats left/i)).toBeInTheDocument();
   });
 });

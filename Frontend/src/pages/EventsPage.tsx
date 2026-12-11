@@ -4,6 +4,7 @@ import { ApiClientError } from '../api/client';
 import { DEFAULT_EVENTS_LIMIT, eventsApi } from '../api/eventsApi';
 import { Button } from '../components/Button';
 import { useAuth } from '../features/auth/AuthContext';
+import { BookingCheckoutModal } from '../features/bookings/components/BookingCheckoutModal';
 import { EventFilterBar } from '../features/events/components/EventFilterBar';
 import { EventTicketCard } from '../features/events/components/EventTicketCard';
 import {
@@ -13,6 +14,7 @@ import {
   type EventFilterErrors,
 } from '../features/events/filterValidation';
 import type {
+  Booking,
   EventItem,
   EventSearchFilters,
   PaginationMeta,
@@ -51,9 +53,7 @@ export function EventsPage() {
   const [isLoadingMore, setIsLoadingMore] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [loadMoreError, setLoadMoreError] = useState<string | null>(null);
-  const [selectedEventNotice, setSelectedEventNotice] = useState<string | null>(
-    null
-  );
+  const [bookingEvent, setBookingEvent] = useState<EventItem | null>(null);
 
   const abortControllerRef = useRef<AbortController | null>(null);
   const sentinelRef = useRef<HTMLDivElement | null>(null);
@@ -389,20 +389,25 @@ export function EventsPage() {
         onQuickCategory={handleQuickCategory}
       />
 
-      {selectedEventNotice && (
-        <div
-          role="status"
-          className="flex items-center justify-between gap-4 rounded-xl border border-[var(--border-strong)] bg-[var(--surface-elevated)] px-4 py-3 text-sm text-[var(--ink-primary)]"
-        >
-          <span>{selectedEventNotice}</span>
-          <button
-            type="button"
-            onClick={() => setSelectedEventNotice(null)}
-            className="font-mono text-xs uppercase tracking-wider text-[var(--accent)] cursor-pointer"
-          >
-            Dismiss
-          </button>
-        </div>
+      {bookingEvent && (
+        <BookingCheckoutModal
+          event={bookingEvent}
+          onClose={() => setBookingEvent(null)}
+          onBooked={(booking: Booking) => {
+            setEvents((prev) =>
+              prev.map((item) =>
+                item.id === booking.eventId
+                  ? {
+                      ...item,
+                      availableSeats:
+                        booking.event?.availableSeats ??
+                        Math.max(0, item.availableSeats - booking.tickets),
+                    }
+                  : item
+              )
+            );
+          }}
+        />
       )}
 
       {/* Content States */}
@@ -468,11 +473,7 @@ export function EventsPage() {
               <EventTicketCard
                 key={eventItem.id}
                 event={eventItem}
-                onSelectBook={(item) =>
-                  setSelectedEventNotice(
-                    `Selected ${item.eventCode} (${item.name}) — ticket quantity & checkout drawer arrives in Phase 10.`
-                  )
-                }
+                onSelectBook={(item) => setBookingEvent(item)}
               />
             ))}
           </div>

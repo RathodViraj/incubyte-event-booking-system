@@ -1,0 +1,37 @@
+import type {
+  Booking,
+  BookingResponseData,
+  BookingsListResponseData,
+} from '../types/api';
+import { apiRequest } from './client';
+
+export const bookingsApi = {
+  async bookTickets(eventId: string, tickets: number): Promise<Booking> {
+    const data = await apiRequest<BookingResponseData>(
+      `/events/${eventId}/book`,
+      {
+        method: 'POST',
+        body: { tickets },
+      }
+    );
+    return data.booking;
+  },
+
+  async getMyBookings(signal?: AbortSignal): Promise<Booking[]> {
+    const data = await apiRequest<BookingsListResponseData>('/bookings/me', {
+      method: 'GET',
+      signal,
+    });
+    return data.bookings;
+  },
+
+  async cancelBooking(bookingId: string): Promise<Booking> {
+    const data = await apiRequest<BookingResponseData>(
+      `/bookings/${bookingId}/cancel`,
+      {
+        method: 'POST',
+      }
+    );
+    return data.booking;
+  },
+};

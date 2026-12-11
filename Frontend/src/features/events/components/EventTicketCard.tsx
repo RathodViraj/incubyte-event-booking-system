@@ -1,36 +1,12 @@
 import { Button } from '../../../components/Button';
 import { CalendarIcon, MapPinIcon } from '../../../components/Icons';
 import type { EventItem } from '../../../types/api';
+import { formatCurrency, formatEventDateTime } from '../../../utils/formatters';
 
 interface EventTicketCardProps {
   event: EventItem;
   nowMs?: number;
   onSelectBook?: (event: EventItem) => void;
-}
-
-const currencyFormatter = new Intl.NumberFormat('en-US', {
-  style: 'currency',
-  currency: 'USD',
-  minimumFractionDigits: 2,
-});
-
-function formatEventDateTime(isoDate: string): { date: string; time: string } {
-  const parsed = new Date(isoDate);
-  if (Number.isNaN(parsed.getTime())) {
-    return { date: isoDate, time: '' };
-  }
-  return {
-    date: parsed.toLocaleDateString(undefined, {
-      weekday: 'short',
-      month: 'short',
-      day: 'numeric',
-      year: 'numeric',
-    }),
-    time: parsed.toLocaleTimeString(undefined, {
-      hour: '2-digit',
-      minute: '2-digit',
-    }),
-  };
 }
 
 export function EventTicketCard({
@@ -135,7 +111,7 @@ export function EventTicketCard({
             Ticket Price
           </p>
           <p className="mt-0.5 font-mono text-2xl font-bold tracking-tight text-[var(--ink-primary)]">
-            {currencyFormatter.format(event.ticketPrice)}
+            {formatCurrency(event.ticketPrice)}
           </p>
           <p
             className={`mt-1 font-mono text-xs font-medium ${

@@ -1,4 +1,12 @@
-import type { EventSearchFilters, EventsListResponseData } from '../types/api';
+import type {
+  CreateEventRequest,
+  DeleteEventResponseData,
+  EventItem,
+  EventResponseData,
+  EventSearchFilters,
+  EventsListResponseData,
+  UpdateEventRequest,
+} from '../types/api';
 import { apiRequest } from './client';
 
 export const DEFAULT_EVENTS_PAGE = 1;
@@ -74,5 +82,41 @@ export const eventsApi = {
         signal: options.signal,
       }
     );
+  },
+
+  async createEvent(payload: CreateEventRequest): Promise<EventItem> {
+    const data = await apiRequest<EventResponseData>('/events', {
+      method: 'POST',
+      body: payload,
+    });
+    return data.event;
+  },
+
+  async updateEvent(
+    eventId: string,
+    payload: UpdateEventRequest
+  ): Promise<EventItem> {
+    const data = await apiRequest<EventResponseData>(`/events/${eventId}`, {
+      method: 'PUT',
+      body: payload,
+    });
+    return data.event;
+  },
+
+  deleteEvent(eventId: string): Promise<DeleteEventResponseData> {
+    return apiRequest<DeleteEventResponseData>(`/events/${eventId}`, {
+      method: 'DELETE',
+    });
+  },
+
+  async addSeats(eventId: string, seats: number): Promise<EventItem> {
+    const data = await apiRequest<EventResponseData>(
+      `/events/${eventId}/add-seats`,
+      {
+        method: 'POST',
+        body: { seats },
+      }
+    );
+    return data.event;
   },
 };

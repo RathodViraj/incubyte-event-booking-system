@@ -112,3 +112,39 @@ export interface EventsListResponseData {
   events: EventItem[];
   pagination: PaginationMeta;
 }
+
+export interface BookTicketsRequest {
+  tickets: number;
+}
+
+export interface BookingResponseData {
+  booking: Booking;
+}
+
+export interface BookingsListResponseData {
+  bookings: Booking[];
+}
+
+export interface CreateEventRequest {
+  eventCode: string;
+  name: string;
+  venue: string;
+  category: string;
+  eventStart: string;
+  ticketPrice: number;
+  availableSeats: number;
+}
+
+export type UpdateEventRequest = Partial<CreateEventRequest>;
+
+export interface AddSeatsRequest {
+  seats: number;
+}
+
+export interface EventResponseData {
+  event: EventItem;
+}
+
+export interface DeleteEventResponseData {
+  id: string;
+}

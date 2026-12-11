@@ -173,4 +173,71 @@ describe('eventsApi', () => {
     expect(parsedUrl.searchParams.get('page')).toBe('3');
     expect(parsedUrl.searchParams.get('limit')).toBe('10');
   });
+
+  it('supports admin create, update, delete, and add-seats endpoints', async () => {
+    const sampleEvent = {
+      id: 'evt-9',
+      eventCode: 'ADM-9',
+      name: 'Admin Showcase',
+      venue: 'Main Stage',
+      category: 'workshop',
+      eventStart: '2027-07-10T18:00:00.000Z',
+      ticketPrice: 40,
+      availableSeats: 50,
+      createdAt: '',
+      updatedAt: '',
+    };
+
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValueOnce({
+        ok: true,
+        status: 201,
+        json: async () => ({ success: true, data: { event: sampleEvent } }),
+      })
+      .mockResolvedValueOnce({
+        ok: true,
+        status: 200,
+        json: async () => ({
+          success: true,
+          data: { event: { ...sampleEvent, name: 'Updated Showcase' } },
+        }),
+      })
+      .mockResolvedValueOnce({
+        ok: true,
+        status: 200,
+        json: async () => ({
+          success: true,
+          data: { event: { ...sampleEvent, availableSeats: 75 } },
+        }),
+      })
+      .mockResolvedValueOnce({
+        ok: true,
+        status: 200,
+        json: async () => ({ success: true, data: { id: 'evt-9' } }),
+      });
+    vi.stubGlobal('fetch', fetchMock);
+
+    const created = await eventsApi.createEvent({
+      eventCode: 'ADM-9',
+      name: 'Admin Showcase',
+      venue: 'Main Stage',
+      category: 'workshop',
+      eventStart: '2027-07-10T18:00:00.000Z',
+      ticketPrice: 40,
+      availableSeats: 50,
+    });
+    expect(created.id).toBe('evt-9');
+
+    const updated = await eventsApi.updateEvent('evt-9', {
+      name: 'Updated Showcase',
+    });
+    expect(updated.name).toBe('Updated Showcase');
+
+    const withSeats = await eventsApi.addSeats('evt-9', 25);
+    expect(withSeats.availableSeats).toBe(75);
+
+    const deleted = await eventsApi.deleteEvent('evt-9');
+    expect(deleted).toEqual({ id: 'evt-9' });
+  });
 });

@@ -1,0 +1,167 @@
+import { useState } from 'react';
+import { Button } from '../../../components/Button';
+import { CalendarIcon, MapPinIcon } from '../../../components/Icons';
+import type { Booking } from '../../../types/api';
+import {
+  formatCurrency,
+  formatEventDateTime,
+  formatTimestamp,
+} from '../../../utils/formatters';
+
+interface BookingStubCardProps {
+  booking: Booking;
+  nowMs?: number;
+  isCancelling: boolean;
+  onConfirmCancel: (bookingId: string) => Promise<void>;
+}
+
+export function BookingStubCard({
+  booking,
+  nowMs = Date.now(),
+  isCancelling,
+  onConfirmCancel,
+}: BookingStubCardProps) {
+  const [confirming, setConfirming] = useState(false);
+
+  const event = booking.event;
+  const startMs = event ? Date.parse(event.eventStart) : NaN;
+  const hasStarted = !Number.isNaN(startMs) && startMs <= nowMs;
+  const isConfirmed = booking.status === 'confirmed';
+  const canCancel = isConfirmed && !hasStarted;
+
+  const { date, time } = event
+    ? formatEventDateTime(event.eventStart)
+    : { date: 'Unknown date', time: '' };
+
+  const statusBadge = isConfirmed
+    ? 'border-emerald-500/35 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300'
+    : 'border-stone-400/35 bg-stone-500/10 text-[var(--ink-muted)]';
+
+  return (
+    <article className="flex flex-col sm:flex-row rounded-2xl border border-[var(--border-hairline)] bg-[var(--surface-elevated)] shadow-xs">
+      <div className="flex-1 p-5 sm:p-6 flex flex-col justify-between">
+        <div>
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex items-center gap-2">
+              <span className="font-mono text-xs font-semibold tracking-wider text-[var(--accent)]">
+                {event?.eventCode ?? booking.eventId}
+              </span>
+              {event?.category && (
+                <>
+                  <span className="text-[var(--border-strong)]">/</span>
+                  <span className="rounded-md bg-[var(--surface-subtle)] px-2 py-0.5 font-mono text-[10px] font-medium uppercase tracking-wider text-[var(--ink-muted)]">
+                    {event.category}
+                  </span>
+                </>
+              )}
+            </div>
+
+            <span
+              className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 font-mono text-[10px] font-semibold uppercase tracking-wider ${statusBadge}`}
+            >
+              <span className="h-1.5 w-1.5 rounded-full bg-current" />
+              {booking.status}
+            </span>
+          </div>
+
+          <h2 className="mt-3 font-display text-xl font-bold tracking-tight text-[var(--ink-primary)]">
+            {event?.name ?? 'Event Booking'}
+          </h2>
+        </div>
+
+        <div className="mt-4 space-y-1.5 text-sm text-[var(--ink-muted)]">
+          {event?.venue && (
+            <div className="flex items-center gap-2">
+              <MapPinIcon className="h-4 w-4 shrink-0 text-[var(--ink-subtle)]" />
+              <span>{event.venue}</span>
+            </div>
+          )}
+          <div className="flex items-center gap-2">
+            <CalendarIcon className="h-4 w-4 shrink-0 text-[var(--ink-subtle)]" />
+            <span className="font-mono text-xs">
+              {date}
+              {time ? ` · ${time}` : ''}
+            </span>
+          </div>
+          <p className="font-mono text-[11px] text-[var(--ink-subtle)] pt-1">
+            Booked {formatTimestamp(booking.bookedAt)} · ID {booking.id}
+          </p>
+        </div>
+      </div>
+
+      {/* Perforated divider */}
+      <div
+        aria-hidden="true"
+        className="relative flex sm:flex-col items-center justify-between border-t sm:border-t-0 sm:border-l border-dashed border-[var(--border-strong)]"
+      >
+        <span className="h-4 w-4 -ml-2 sm:ml-0 sm:-mt-2 rounded-full border border-[var(--border-hairline)] bg-[var(--surface-canvas)]" />
+        <span className="h-4 w-4 -mr-2 sm:mr-0 sm:-mb-2 rounded-full border border-[var(--border-hairline)] bg-[var(--surface-canvas)]" />
+      </div>
+
+      {/* Stub summary + cancellation controls */}
+      <div className="sm:w-56 shrink-0 p-5 sm:p-6 flex flex-col justify-between gap-4 bg-[var(--surface-subtle)]/45 rounded-b-2xl sm:rounded-b-none sm:rounded-r-2xl">
+        <div>
+          <p className="font-mono text-[10px] uppercase tracking-[0.18em] text-[var(--ink-subtle)]">
+            Total Paid
+          </p>
+          <p className="mt-0.5 font-mono text-2xl font-bold text-[var(--ink-primary)]">
+            {formatCurrency(booking.totalPrice)}
+          </p>
+          <p className="mt-1 font-mono text-xs text-[var(--ink-muted)]">
+            {booking.tickets} {booking.tickets === 1 ? 'ticket' : 'tickets'}
+          </p>
+        </div>
+
+        <div>
+          {canCancel ? (
+            confirming ? (
+              <div className="space-y-2">
+                <p className="font-mono text-[10px] uppercase tracking-wider text-rose-600 dark:text-rose-400">
+                  Restore {booking.tickets} seats?
+                </p>
+                <div className="flex gap-2">
+                  <Button
+                    type="button"
+                    variant="secondary"
+                    disabled={isCancelling}
+                    onClick={() => setConfirming(false)}
+                    className="flex-1 px-2.5 py-2 text-xs"
+                  >
+                    Keep
+                  </Button>
+                  <Button
+                    type="button"
+                    isLoading={isCancelling}
+                    loadingLabel="Cancelling..."
+                    onClick={async () => {
+                      await onConfirmCancel(booking.id);
+                      setConfirming(false);
+                    }}
+                    className="flex-1 px-2.5 py-2 text-xs bg-rose-600 hover:bg-rose-700"
+                  >
+                    Confirm Cancellation
+                  </Button>
+                </div>
+              </div>
+            ) : (
+              <Button
+                type="button"
+                variant="secondary"
+                onClick={() => setConfirming(true)}
+                className="w-full px-3 py-2 text-xs border-rose-500/40 text-rose-700 dark:text-rose-300 hover:bg-rose-500/10"
+              >
+                Cancel Booking
+              </Button>
+            )
+          ) : (
+            <p className="font-mono text-[10px] uppercase tracking-wider text-[var(--ink-subtle)]">
+              {booking.status === 'cancelled'
+                ? 'Cancelled · Seats Restored'
+                : 'Cancellation Closed · Event Started'}
+            </p>
+          )}
+        </div>
+      </div>
+    </article>
+  );
+}

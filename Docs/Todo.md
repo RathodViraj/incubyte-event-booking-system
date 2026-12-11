@@ -174,19 +174,19 @@ and the commit is pushed to the remote repository.
 
 ## 10. Frontend bookings and admin
 
--   [ ] Implement ticket quantity selection.
--   [ ] Implement booking confirmation and feedback.
--   [ ] Build My Bookings page.
--   [ ] Display booking status, quantity, total price and event details.
--   [ ] Implement cancellation action where allowed.
--   [ ] Handle cancellation errors and successful cancellation.
--   [ ] Build admin event creation form.
--   [ ] Build admin event update form.
--   [ ] Build admin event deletion action with confirmation.
--   [ ] Build admin add-seats action.
--   [ ] Handle validation and server errors consistently.
--   [ ] Test the main user and admin workflows.
--   [ ] Commit and push the completed frontend booking/admin module.
+-   [x] Implement ticket quantity selection.
+-   [x] Implement booking confirmation and feedback.
+-   [x] Build My Bookings page.
+-   [x] Display booking status, quantity, total price and event details.
+-   [x] Implement cancellation action where allowed.
+-   [x] Handle cancellation errors and successful cancellation.
+-   [x] Build admin event creation form.
+-   [x] Build admin event update form.
+-   [x] Build admin event deletion action with confirmation.
+-   [x] Build admin add-seats action.
+-   [x] Handle validation and server errors consistently.
+-   [x] Test the main user and admin workflows.
+-   [x] Commit and push the completed frontend booking/admin module.
 
 ## 11. End-to-end verification and quality
 
