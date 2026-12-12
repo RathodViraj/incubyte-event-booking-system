@@ -6,6 +6,7 @@ import { DEFAULT_CURRENCY } from '../pricing/pricing.service';
 import { UserRole } from '../users/user.types';
 import {
   CheckInBookingAtomicInput,
+  CheckInIndividualTicketAtomicInput,
   CreateStaffRepositoryInput,
   StaffAccountWithEvents,
   StaffAssignedEventSummary,
@@ -49,8 +50,14 @@ export interface IStaffRepository {
   findBookingForVerification(
     bookingId: string
   ): Promise<VerifiedTicketBookingDetails | null>;
+  findTicketForVerification(
+    ticketId: string
+  ): Promise<VerifiedTicketBookingDetails | null>;
   checkInBookingAtomic(
     input: CheckInBookingAtomicInput
+  ): Promise<VerifiedTicketBookingDetails>;
+  checkInIndividualTicketAtomic(
+    input: CheckInIndividualTicketAtomicInput
   ): Promise<VerifiedTicketBookingDetails>;
 }
 
@@ -67,11 +74,24 @@ interface StaffEventRow {
     status: string;
     checkInStatus: string;
   }>;
+  tickets: Array<{
+    status: string;
+    checkInStatus: string;
+  }>;
 }
 
 interface LockedBookingForCheckIn {
   id: string;
   event_id: string;
+  status: string;
+  check_in_status: string;
+}
+
+interface LockedIndividualTicketForCheckIn {
+  id: string;
+  booking_id: string;
+  event_id: string;
+  qr_version: number;
   status: string;
   check_in_status: string;
 }
@@ -92,7 +112,20 @@ function buildAssignedEventSummary(
       confirmedTicketsCount += booking.tickets;
       if (booking.checkInStatus === 'checked_in') {
         checkedInBookingsCount += 1;
-        checkedInTicketsCount += booking.tickets;
+        if (event.tickets.length === 0) {
+          checkedInTicketsCount += booking.tickets;
+        }
+      }
+    }
+  }
+
+  if (event.tickets.length > 0) {
+    for (const ticket of event.tickets) {
+      if (
+        ticket.status === 'confirmed' &&
+        ticket.checkInStatus === 'checked_in'
+      ) {
+        checkedInTicketsCount += 1;
       }
     }
   }
@@ -136,9 +169,19 @@ function mapVerifiedBooking(record: {
     name: string;
     email: string;
   };
+  individualTickets?: Array<{
+    originalOwnerId: string;
+    currentOwnerId: string;
+  }>;
 }): VerifiedTicketBookingDetails {
+  const isSplit =
+    record.individualTickets?.some(
+      (t) => t.currentOwnerId !== t.originalOwnerId
+    ) ?? false;
+
   return {
     bookingId: record.id,
+    isSplit,
     eventId: record.eventId,
     eventCode: record.event.eventCode,
     eventName: record.event.name,
@@ -159,6 +202,64 @@ function mapVerifiedBooking(record: {
   };
 }
 
+function mapVerifiedIndividualTicket(record: {
+  id: string;
+  bookingId: string;
+  eventId: string;
+  seatNumber: number;
+  qrVersion: number;
+  status: string;
+  checkInStatus: string;
+  checkedInAt: Date | null;
+  checkedInBy: string | null;
+  booking: {
+    ticketClassId: string | null;
+    ticketClassName: string;
+    unitPrice: Prisma.Decimal | number | string;
+    bookedAt: Date;
+    status: string;
+  };
+  event: {
+    eventCode: string;
+    name: string;
+    venue: string;
+    eventStart: Date;
+  };
+  currentOwner: {
+    name: string;
+    email: string;
+  };
+}): VerifiedTicketBookingDetails {
+  const effectiveStatus = (
+    record.booking.status === 'cancelled' ? 'cancelled' : record.status
+  ) as BookingStatus;
+
+  return {
+    bookingId: record.bookingId,
+    ticketId: record.id,
+    seatNumber: record.seatNumber,
+    qrVersion: record.qrVersion,
+    isSplit: true,
+    eventId: record.eventId,
+    eventCode: record.event.eventCode,
+    eventName: record.event.name,
+    venue: record.event.venue,
+    eventStart: record.event.eventStart,
+    attendeeName: record.currentOwner.name,
+    attendeeEmail: record.currentOwner.email,
+    ticketClassId: record.booking.ticketClassId,
+    ticketClassName: record.booking.ticketClassName,
+    tickets: 1,
+    totalPrice: Number(record.booking.unitPrice),
+    currency: DEFAULT_CURRENCY,
+    status: effectiveStatus,
+    checkInStatus: record.checkInStatus as CheckInStatus,
+    checkedInAt: record.checkedInAt,
+    checkedInBy: record.checkedInBy,
+    bookedAt: record.booking.bookedAt,
+  };
+}
+
 const STAFF_WITH_EVENTS_INCLUDE = {
   staffAssignments: {
     include: {
@@ -167,6 +268,12 @@ const STAFF_WITH_EVENTS_INCLUDE = {
           bookings: {
             select: {
               tickets: true,
+              status: true,
+              checkInStatus: true,
+            },
+          },
+          tickets: {
+            select: {
               status: true,
               checkInStatus: true,
             },
@@ -457,6 +564,12 @@ export class PrismaStaffRepository implements IStaffRepository {
                 checkInStatus: true,
               },
             },
+            tickets: {
+              select: {
+                status: true,
+                checkInStatus: true,
+              },
+            },
           },
         },
       },
@@ -489,6 +602,12 @@ export class PrismaStaffRepository implements IStaffRepository {
             bookings: {
               select: {
                 tickets: true,
+                status: true,
+                checkInStatus: true,
+              },
+            },
+            tickets: {
+              select: {
                 status: true,
                 checkInStatus: true,
               },
@@ -538,10 +657,51 @@ export class PrismaStaffRepository implements IStaffRepository {
             email: true,
           },
         },
+        individualTickets: {
+          select: {
+            originalOwnerId: true,
+            currentOwnerId: true,
+          },
+        },
       },
     });
 
     return record ? mapVerifiedBooking(record) : null;
+  }
+
+  async findTicketForVerification(
+    ticketId: string
+  ): Promise<VerifiedTicketBookingDetails | null> {
+    const record = await this.prisma.ticket.findUnique({
+      where: { id: ticketId },
+      include: {
+        booking: {
+          select: {
+            ticketClassId: true,
+            ticketClassName: true,
+            unitPrice: true,
+            bookedAt: true,
+            status: true,
+          },
+        },
+        event: {
+          select: {
+            eventCode: true,
+            name: true,
+            venue: true,
+            eventStart: true,
+          },
+        },
+        currentOwner: {
+          select: {
+            name: true,
+            email: true,
+          },
+        },
+      },
+    });
+
+    return record ? mapVerifiedIndividualTicket(record) : null;
   }
 
   async checkInBookingAtomic(
@@ -579,11 +739,29 @@ export class PrismaStaffRepository implements IStaffRepository {
           throw ERRORS.STAFF_NOT_ASSIGNED_TO_EVENT;
         }
 
+        const bookingTickets = await tx.ticket.findMany({
+          where: { bookingId: input.bookingId },
+          select: {
+            originalOwnerId: true,
+            currentOwnerId: true,
+            checkInStatus: true,
+          },
+        });
+
+        if (
+          bookingTickets.some((t) => t.currentOwnerId !== t.originalOwnerId)
+        ) {
+          throw ERRORS.QR_CODE_INVALIDATED;
+        }
+
         if (lockedBooking.status === 'cancelled') {
           throw ERRORS.CHECK_IN_CANCELLED_BOOKING;
         }
 
-        if (lockedBooking.check_in_status === 'checked_in') {
+        if (
+          lockedBooking.check_in_status === 'checked_in' ||
+          bookingTickets.some((t) => t.checkInStatus === 'checked_in')
+        ) {
           throw ERRORS.BOOKING_ALREADY_CHECKED_IN;
         }
 
@@ -603,6 +781,19 @@ export class PrismaStaffRepository implements IStaffRepository {
         if (transition.count !== 1) {
           throw ERRORS.BOOKING_ALREADY_CHECKED_IN;
         }
+
+        await tx.ticket.updateMany({
+          where: {
+            bookingId: input.bookingId,
+            status: 'confirmed',
+            checkInStatus: 'not_checked_in',
+          },
+          data: {
+            checkInStatus: 'checked_in',
+            checkedInAt: input.now,
+            checkedInBy: input.staffId,
+          },
+        });
 
         const updated = await tx.booking.findUniqueOrThrow({
           where: { id: input.bookingId },
@@ -625,6 +816,137 @@ export class PrismaStaffRepository implements IStaffRepository {
         });
 
         return mapVerifiedBooking(updated);
+      },
+      {
+        maxWait: 10000,
+        timeout: 15000,
+      }
+    );
+  }
+
+  async checkInIndividualTicketAtomic(
+    input: CheckInIndividualTicketAtomicInput
+  ): Promise<VerifiedTicketBookingDetails> {
+    return this.prisma.$transaction(
+      async (tx) => {
+        const lockedTickets = await tx.$queryRaw<
+          LockedIndividualTicketForCheckIn[]
+        >`
+          SELECT id, booking_id, event_id, qr_version, status, check_in_status
+          FROM tickets
+          WHERE id = ${input.ticketId}::uuid
+          FOR UPDATE
+        `;
+
+        const lockedTicket = lockedTickets[0];
+        if (!lockedTicket) {
+          throw ERRORS.TICKET_NOT_FOUND;
+        }
+
+        if (
+          lockedTicket.booking_id !== input.bookingId ||
+          lockedTicket.event_id !== input.eventId
+        ) {
+          throw ERRORS.INVALID_QR_CODE;
+        }
+
+        const assignment = await tx.eventStaffAssignment.findUnique({
+          where: {
+            staffId_eventId: {
+              staffId: input.staffId,
+              eventId: lockedTicket.event_id,
+            },
+          },
+          select: { id: true },
+        });
+
+        if (!assignment) {
+          throw ERRORS.STAFF_NOT_ASSIGNED_TO_EVENT;
+        }
+
+        if (Number(lockedTicket.qr_version) !== input.qrVersion) {
+          throw ERRORS.QR_CODE_INVALIDATED;
+        }
+
+        if (lockedTicket.status === 'cancelled') {
+          throw ERRORS.CHECK_IN_CANCELLED_BOOKING;
+        }
+
+        if (lockedTicket.check_in_status === 'checked_in') {
+          throw ERRORS.BOOKING_ALREADY_CHECKED_IN;
+        }
+
+        const transition = await tx.ticket.updateMany({
+          where: {
+            id: input.ticketId,
+            qrVersion: input.qrVersion,
+            status: 'confirmed',
+            checkInStatus: 'not_checked_in',
+          },
+          data: {
+            checkInStatus: 'checked_in',
+            checkedInAt: input.now,
+            checkedInBy: input.staffId,
+          },
+        });
+
+        if (transition.count !== 1) {
+          throw ERRORS.BOOKING_ALREADY_CHECKED_IN;
+        }
+
+        const remainingNotCheckedIn = await tx.ticket.count({
+          where: {
+            bookingId: lockedTicket.booking_id,
+            status: 'confirmed',
+            checkInStatus: 'not_checked_in',
+          },
+        });
+
+        if (remainingNotCheckedIn === 0) {
+          await tx.booking.updateMany({
+            where: {
+              id: lockedTicket.booking_id,
+              status: 'confirmed',
+              checkInStatus: 'not_checked_in',
+            },
+            data: {
+              checkInStatus: 'checked_in',
+              checkedInAt: input.now,
+              checkedInBy: input.staffId,
+            },
+          });
+        }
+
+        const updated = await tx.ticket.findUniqueOrThrow({
+          where: { id: input.ticketId },
+          include: {
+            booking: {
+              select: {
+                ticketClassId: true,
+                ticketClassName: true,
+                unitPrice: true,
+                bookedAt: true,
+                status: true,
+              },
+            },
+            event: {
+              select: {
+                eventCode: true,
+                name: true,
+                venue: true,
+                eventStart: true,
+              },
+            },
+            currentOwner: {
+              select: {
+                name: true,
+                email: true,
+              },
+            },
+          },
+        });
+
+        return mapVerifiedIndividualTicket(updated);
       },
       {
         maxWait: 10000,

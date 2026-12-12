@@ -55,6 +55,10 @@ export type TicketVerificationStatus =
 
 export interface VerifiedTicketBookingDetails {
   bookingId: string;
+  ticketId?: string;
+  seatNumber?: number;
+  qrVersion?: number;
+  isSplit?: boolean;
   eventId: string;
   eventCode: string;
   eventName: string;
@@ -89,6 +93,15 @@ export interface CheckInBookingResult {
 export interface CheckInBookingAtomicInput {
   bookingId: string;
   eventId: string;
+  staffId: string;
+  now: Date;
+}
+
+export interface CheckInIndividualTicketAtomicInput {
+  ticketId: string;
+  bookingId: string;
+  eventId: string;
+  qrVersion: number;
   staffId: string;
   now: Date;
 }

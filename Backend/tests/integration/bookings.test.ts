@@ -380,7 +380,7 @@ describe('Bookings API endpoints, transactions & concurrency (integration)', () 
       expect(res.status).toBe(200);
       expect(res.body).toEqual({
         success: true,
-        data: { bookings: [] },
+        data: { bookings: [], receivedTicketGroups: [] },
       });
     });
 

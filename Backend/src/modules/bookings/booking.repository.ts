@@ -202,6 +202,19 @@ export class PrismaBookingRepository implements IBookingRepository {
             },
           });
 
+          await tx.ticket.createMany({
+            data: Array.from({ length: input.tickets }, (_, idx) => ({
+              bookingId: createdBooking.id,
+              eventId: input.eventId,
+              originalOwnerId: input.userId,
+              currentOwnerId: input.userId,
+              seatNumber: idx + 1,
+              qrVersion: 1,
+              status: 'confirmed',
+              checkInStatus: 'not_checked_in',
+            })),
+          });
+
           return mapPrismaBookingWithEvent(createdBooking, updatedEvent);
         },
         {
@@ -278,6 +291,25 @@ export class PrismaBookingRepository implements IBookingRepository {
           throw ERRORS.CANNOT_CANCEL_CHECKED_IN_BOOKING;
         }
 
+        const bookingTickets = await tx.ticket.findMany({
+          where: { bookingId: input.bookingId },
+          select: {
+            originalOwnerId: true,
+            currentOwnerId: true,
+            checkInStatus: true,
+          },
+        });
+
+        if (
+          bookingTickets.some((t) => t.currentOwnerId !== t.originalOwnerId)
+        ) {
+          throw ERRORS.CANNOT_CANCEL_SPLIT_BOOKING;
+        }
+
+        if (bookingTickets.some((t) => t.checkInStatus === 'checked_in')) {
+          throw ERRORS.CANNOT_CANCEL_CHECKED_IN_BOOKING;
+        }
+
         const lockedEvents = await tx.$queryRaw<LockedEventStartRow[]>`
           SELECT id, event_start
           FROM events
@@ -311,6 +343,11 @@ export class PrismaBookingRepository implements IBookingRepository {
         if (transition.count !== 1) {
           throw ERRORS.BOOKING_ALREADY_CANCELLED;
         }
+
+        await tx.ticket.updateMany({
+          where: { bookingId: input.bookingId },
+          data: { status: 'cancelled' },
+        });
 
         const ticketsToRestore = Number(lockedBooking.tickets);
 

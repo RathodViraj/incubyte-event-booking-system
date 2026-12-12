@@ -14,12 +14,15 @@ import { StaffController } from './modules/staff/staff.controller';
 import { createStaffRouter } from './modules/staff/staff.routes';
 import { IImageStorageProvider } from './modules/storage/imageStorage.types';
 import { createImageStorageProvider } from './modules/storage/storage.factory';
+import { TicketSplitController } from './modules/tickets/ticketSplit.controller';
+import { createTicketsRouter } from './modules/tickets/ticketSplit.routes';
 
 export interface CreateAppOptions {
   corsOrigin?: string;
   eventController?: EventController;
   bookingController?: BookingController;
   staffController?: StaffController;
+  ticketSplitController?: TicketSplitController;
   imageStorageProvider?: IImageStorageProvider;
   mountRoutes?: (app: Express) => void;
 }
@@ -69,9 +72,11 @@ export function createApp(options: CreateAppOptions = {}): Express {
     '/api/bookings',
     createBookingRouter({
       bookingController: options.bookingController,
+      ticketSplitController: options.ticketSplitController,
       imageStorageProvider,
     })
   );
+  app.use('/api/tickets', createTicketsRouter(options.ticketSplitController));
   app.use('/api/staff', createStaffRouter(options.staffController));
 
   if (options.mountRoutes) {

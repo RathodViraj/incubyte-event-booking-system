@@ -3,6 +3,13 @@ import { ERRORS } from '../../errors';
 import { PrismaEventImageRepository } from '../events/eventImage.repository';
 import { EventIdParam } from '../events/event.schema';
 import { createImageStorageProvider } from '../storage/storage.factory';
+import { ITicketSplitRepository } from '../tickets/ticketSplit.repository';
+import { TicketSplitService } from '../tickets/ticketSplit.service';
+import {
+  BookingSharedTransferSummary,
+  OwnedTicketItem,
+  ReceivedTicketGroup,
+} from '../tickets/ticketSplit.types';
 import { PrismaBookingRepository } from './booking.repository';
 import { BookingIdParam, BookTicketsInput } from './booking.schema';
 import { BookingService } from './booking.service';
@@ -13,7 +20,9 @@ export class BookingController {
   constructor(
     private readonly bookingService: BookingService,
     private readonly ticketService?: TicketService,
-    private readonly ticketQrService: TicketQrService = new TicketQrService()
+    private readonly ticketQrService: TicketQrService = new TicketQrService(),
+    private readonly ticketSplitService?: TicketSplitService,
+    private readonly ticketSplitRepository?: ITicketSplitRepository
   ) {}
 
   private resolveTicketService(): TicketService {
@@ -73,11 +82,58 @@ export class BookingController {
       const rawBookings = await this.bookingService.getUserBookings(
         req.user.id
       );
+      const bookingIds = rawBookings.map((b) => b.id);
+
+      const [ownedTicketsMap, sharedTransfersMap, receivedTicketGroups] =
+        await Promise.all([
+          this.ticketSplitService
+            ? this.ticketSplitService.getOwnedTicketsMapForBookings(
+                req.user.id,
+                bookingIds
+              )
+            : Promise.resolve(new Map<string, OwnedTicketItem[]>()),
+          this.ticketSplitRepository
+            ? this.ticketSplitRepository.findTransfersByBookingIds(bookingIds)
+            : Promise.resolve(
+                new Map<string, BookingSharedTransferSummary[]>()
+              ),
+          this.ticketSplitService
+            ? this.ticketSplitService.getReceivedTicketGroups(req.user.id)
+            : Promise.resolve([] as ReceivedTicketGroup[]),
+        ]);
+
       const bookings = await Promise.all(
         rawBookings.map(async (booking) => {
-          if (booking.status !== 'confirmed') {
+          const ownedTickets = ownedTicketsMap.get(booking.id) ?? [];
+          const sharedTransfers = sharedTransfersMap.get(booking.id) ?? [];
+          const hasTicketRows =
+            this.ticketSplitService !== undefined &&
+            (ownedTickets.length > 0 || sharedTransfers.length > 0);
+          const ownedTicketsCount = hasTicketRows
+            ? ownedTickets.length
+            : booking.tickets;
+          const sharedTicketsCount = Math.max(
+            0,
+            booking.tickets - ownedTicketsCount
+          );
+          const isSplit = sharedTicketsCount > 0;
+          const hasCheckedInTicket = ownedTickets.some(
+            (t) => t.checkInStatus === 'checked_in'
+          );
+
+          if (
+            booking.status !== 'confirmed' ||
+            isSplit ||
+            hasCheckedInTicket ||
+            booking.checkInStatus === 'checked_in'
+          ) {
             return {
               ...booking,
+              ownedTicketsCount,
+              sharedTicketsCount,
+              isSplit,
+              ownedTickets,
+              sharedTransfers,
               qrPayload: null,
               qrCodeDataUrl: null,
             };
@@ -96,6 +152,11 @@ export class BookingController {
 
           return {
             ...booking,
+            ownedTicketsCount,
+            sharedTicketsCount,
+            isSplit,
+            ownedTickets,
+            sharedTransfers,
             qrPayload,
             qrCodeDataUrl,
           };
@@ -104,7 +165,7 @@ export class BookingController {
 
       res.status(200).json({
         success: true,
-        data: { bookings },
+        data: { bookings, receivedTicketGroups },
       });
     } catch (error) {
       next(error);

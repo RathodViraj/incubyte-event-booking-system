@@ -172,6 +172,46 @@ describe('TicketQrService & TicketService (unit)', () => {
       expect(bundleA.qrPayload).toEqual(bundleB.qrPayload);
       expect(bundleA.qrCodeDataUrl).toBe(bundleB.qrCodeDataUrl);
     });
+
+    it('signs and verifies v2 individual ticket QR payloads without exposing user PII', async () => {
+      const ticketId = '55555555-5555-4555-8555-555555555555';
+      const bundle = await qrService.generateIndividualTicketQrBundle({
+        ticketId,
+        bookingId,
+        eventId,
+        eventCode: 'SONIC-2027',
+        ticketClassId,
+        ticketClassName: 'VIP Front Row',
+        seatNumber: 2,
+        qrVersion: 2,
+      });
+
+      expect(bundle.qrPayload).toMatchObject({
+        v: 2,
+        type: 'billet_individual_ticket',
+        ticketId,
+        bookingId,
+        eventId,
+        eventCode: 'SONIC-2027',
+        ticketClassId,
+        ticketClassName: 'VIP Front Row',
+        seatNumber: 2,
+        qrVersion: 2,
+      });
+      expect(JSON.stringify(bundle.qrPayload)).not.toContain(ownerId);
+      expect(bundle.qrCodeDataUrl).toMatch(/^data:image\/png;base64,/);
+
+      const verified = qrService.verifyAnyQrPayload(
+        JSON.stringify(bundle.qrPayload)
+      );
+      expect(verified).toEqual({
+        kind: 'ticket',
+        payload: bundle.qrPayload,
+      });
+
+      const tampered = { ...bundle.qrPayload, qrVersion: 1 };
+      expect(qrService.verifyAnyQrPayload(JSON.stringify(tampered))).toBeNull();
+    });
   });
 
   describe('TicketService', () => {

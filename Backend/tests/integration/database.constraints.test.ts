@@ -599,4 +599,197 @@ describe('Database schema models and PostgreSQL constraints', () => {
       );
     });
   });
+
+  describe('Ticket, TicketTransfer, and TicketTransferItem constraints (Module 16)', () => {
+    it('enforces unique seat_number per booking, ticket count <= booking.tickets, and ticket check-in constraints', async () => {
+      const buyer = await createTestUser({ role: 'user' });
+      const recipient = await createTestUser({ role: 'user' });
+      const event = await createTestEvent({ availableSeats: 30 });
+
+      const booking = await prisma.booking.create({
+        data: {
+          userId: buyer.id,
+          eventId: event.id,
+          tickets: 3,
+          totalPrice: 150,
+        },
+      });
+      createdBookingIds.push(booking.id);
+
+      const ticket1 = await prisma.ticket.create({
+        data: {
+          bookingId: booking.id,
+          eventId: event.id,
+          originalOwnerId: buyer.id,
+          currentOwnerId: buyer.id,
+          seatNumber: 1,
+        },
+      });
+      const ticket2 = await prisma.ticket.create({
+        data: {
+          bookingId: booking.id,
+          eventId: event.id,
+          originalOwnerId: buyer.id,
+          currentOwnerId: recipient.id,
+          seatNumber: 2,
+          qrVersion: 2,
+        },
+      });
+      expect(ticket1.qrVersion).toBe(1);
+      expect(ticket2.currentOwnerId).toBe(recipient.id);
+
+      // Duplicate seat_number for same booking rejected (only 2 of 3 tickets exist so trigger passes)
+      await expectConstraintViolation(
+        prisma.ticket.create({
+          data: {
+            bookingId: booking.id,
+            eventId: event.id,
+            originalOwnerId: buyer.id,
+            currentOwnerId: buyer.id,
+            seatNumber: 1,
+          },
+        }),
+        /P2002|23505|tickets_unique_booking_seat/
+      );
+
+      // Seat number exceeding booking.tickets rejected via trigger
+      await expectConstraintViolation(
+        prisma.ticket.create({
+          data: {
+            bookingId: booking.id,
+            eventId: event.id,
+            originalOwnerId: buyer.id,
+            currentOwnerId: buyer.id,
+            seatNumber: 4,
+          },
+        }),
+        /tickets_within_booking_count|23514/
+      );
+
+      // 3rd valid ticket succeeds, then 4th ticket count rejected via trigger
+      await prisma.ticket.create({
+        data: {
+          bookingId: booking.id,
+          eventId: event.id,
+          originalOwnerId: buyer.id,
+          currentOwnerId: buyer.id,
+          seatNumber: 3,
+        },
+      });
+      await expectConstraintViolation(
+        prisma.ticket.create({
+          data: {
+            bookingId: booking.id,
+            eventId: event.id,
+            originalOwnerId: buyer.id,
+            currentOwnerId: buyer.id,
+            seatNumber: 4,
+          },
+        }),
+        /tickets_within_booking_count|23514/
+      );
+
+      // Ticket check-in consistency
+      await expectConstraintViolation(
+        prisma.ticket.update({
+          where: { id: ticket1.id },
+          data: { checkInStatus: 'checked_in', checkedInAt: null },
+        }),
+        /tickets_check_in_consistency_check|23514/
+      );
+    });
+
+    it('enforces no self-transfer, valid transfer status, positive count, and unique ticket per transfer', async () => {
+      const sender = await createTestUser({ role: 'user' });
+      const recipient = await createTestUser({ role: 'user' });
+      const event = await createTestEvent({ availableSeats: 20 });
+
+      const booking = await prisma.booking.create({
+        data: {
+          userId: sender.id,
+          eventId: event.id,
+          tickets: 2,
+          totalPrice: 100,
+        },
+      });
+      createdBookingIds.push(booking.id);
+
+      const ticket = await prisma.ticket.create({
+        data: {
+          bookingId: booking.id,
+          eventId: event.id,
+          originalOwnerId: sender.id,
+          currentOwnerId: recipient.id,
+          seatNumber: 1,
+          qrVersion: 2,
+        },
+      });
+
+      // Self-transfer rejected
+      await expectConstraintViolation(
+        prisma.ticketTransfer.create({
+          data: {
+            bookingId: booking.id,
+            eventId: event.id,
+            senderId: sender.id,
+            recipientId: sender.id,
+            ticketCount: 1,
+            status: 'accepted',
+          },
+        }),
+        /ticket_transfers_no_self_transfer|23514/
+      );
+
+      // Invalid status rejected
+      await expectConstraintViolation(
+        prisma.ticketTransfer.create({
+          data: {
+            bookingId: booking.id,
+            eventId: event.id,
+            senderId: sender.id,
+            recipientId: recipient.id,
+            ticketCount: 1,
+            status: 'unknown_status',
+          },
+        }),
+        /ticket_transfers_status_check|23514/
+      );
+
+      const transfer = await prisma.ticketTransfer.create({
+        data: {
+          bookingId: booking.id,
+          eventId: event.id,
+          senderId: sender.id,
+          recipientId: recipient.id,
+          ticketCount: 1,
+          status: 'accepted',
+        },
+      });
+
+      await prisma.ticketTransferItem.create({
+        data: {
+          transferId: transfer.id,
+          ticketId: ticket.id,
+          previousQrVersion: 1,
+          newQrVersion: 2,
+        },
+      });
+
+      // Duplicate ticket in same transfer rejected
+      await expectConstraintViolation(
+        prisma.ticketTransferItem.create({
+          data: {
+            transferId: transfer.id,
+            ticketId: ticket.id,
+            previousQrVersion: 1,
+            newQrVersion: 2,
+          },
+        }),
+        /P2002|23505|ticket_transfer_items_unique_transfer_ticket/
+      );
+
+      // Clean up transfer rows before booking deletion in afterAll (ON DELETE RESTRICT)
+      await prisma.ticketTransfer.delete({ where: { id: transfer.id } });
+    });
+  });
 });

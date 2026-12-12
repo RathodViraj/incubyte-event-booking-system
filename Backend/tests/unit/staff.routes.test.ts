@@ -69,7 +69,9 @@ describe('Staff routes authorization & validation (unit)', () => {
       findAssignedEventById: jest.fn(),
       isStaffAssignedToEvent: jest.fn(),
       findBookingForVerification: jest.fn(),
+      findTicketForVerification: jest.fn(),
       checkInBookingAtomic: jest.fn(),
+      checkInIndividualTicketAtomic: jest.fn(),
     };
     mockUserRepository = {
       findByEmail: jest.fn(),

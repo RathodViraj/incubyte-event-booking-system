@@ -88,6 +88,16 @@ export const ERRORS = {
     30006,
     403
   ),
+  RECIPIENT_NOT_FOUND: new RequestError(
+    'Recipient account not found',
+    30007,
+    404
+  ),
+  INVALID_RECIPIENT_ROLE: new RequestError(
+    'Tickets can only be shared with registered standard user accounts',
+    30008,
+    400
+  ),
 
   // Event (4xxxx)
   EVENT_NOT_FOUND: new RequestError('Event not found', 40001, 404),
@@ -204,6 +214,37 @@ export const ERRORS = {
   CANNOT_CANCEL_CHECKED_IN_BOOKING: new RequestError(
     'Checked-in booking cannot be cancelled',
     50012,
+    409
+  ),
+  TICKET_NOT_FOUND: new RequestError('Ticket not found', 50013, 404),
+  TICKET_OWNERSHIP_REQUIRED: new RequestError(
+    'You do not currently own one or more selected tickets',
+    50014,
+    403
+  ),
+  SELF_SHARE_NOT_ALLOWED: new RequestError(
+    'You cannot share tickets with your own account',
+    50015,
+    400
+  ),
+  TICKET_INELIGIBLE_FOR_SPLIT: new RequestError(
+    'Cancelled, checked-in, or started-event tickets cannot be shared',
+    50016,
+    409
+  ),
+  INVALID_SPLIT_SELECTION: new RequestError(
+    'Select at least one valid ticket to share',
+    50017,
+    400
+  ),
+  QR_CODE_INVALIDATED: new RequestError(
+    'This ticket QR code is no longer valid because ownership changed or tickets were split',
+    50018,
+    409
+  ),
+  CANNOT_CANCEL_SPLIT_BOOKING: new RequestError(
+    'Bookings with transferred tickets cannot be cancelled',
+    50019,
     409
   ),
 } as const;

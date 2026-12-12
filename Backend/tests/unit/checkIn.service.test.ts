@@ -34,6 +34,7 @@ describe('TicketCheckInService (unit)', () => {
     checkedInAt: null,
     checkedInBy: null,
     bookedAt: new Date('2026-12-10T09:00:00.000Z'),
+    isSplit: false,
   };
 
   function makeSignedQrString(overrides: Partial<{ eventId: string }> = {}) {
@@ -45,6 +46,26 @@ describe('TicketCheckInService (unit)', () => {
       ticketClassName: 'VIP',
       tickets: 2,
       bookedAt: new Date('2026-12-10T09:00:00.000Z'),
+    });
+    return JSON.stringify(payload);
+  }
+
+  function makeSignedIndividualQrString(
+    overrides: Partial<{
+      ticketId: string;
+      qrVersion: number;
+      seatNumber: number;
+    }> = {}
+  ) {
+    const payload = qrService.buildSignedTicketQrPayload({
+      ticketId: overrides.ticketId ?? '55555555-5555-4555-8555-555555555555',
+      bookingId,
+      eventId,
+      eventCode: 'EVT-2027',
+      ticketClassId,
+      ticketClassName: 'VIP',
+      seatNumber: overrides.seatNumber ?? 1,
+      qrVersion: overrides.qrVersion ?? 2,
     });
     return JSON.stringify(payload);
   }
@@ -63,7 +84,9 @@ describe('TicketCheckInService (unit)', () => {
       findAssignedEventById: jest.fn(),
       isStaffAssignedToEvent: jest.fn(),
       findBookingForVerification: jest.fn(),
+      findTicketForVerification: jest.fn(),
       checkInBookingAtomic: jest.fn(),
+      checkInIndividualTicketAtomic: jest.fn(),
     };
 
     qrService = new TicketQrService(() => 'unit-test-qr-secret-32-chars');
@@ -201,6 +224,76 @@ describe('TicketCheckInService (unit)', () => {
       await expect(
         checkInService.checkInTicket(makeSignedQrString(), staffId)
       ).rejects.toBe(ERRORS.CHECK_IN_CANCELLED_BOOKING);
+    });
+
+    it('verifies and checks in v2 individual ticket QRs and rejects superseded QR versions or split booking v1 QRs', async () => {
+      const ticketId = '55555555-5555-4555-8555-555555555555';
+      mockStaffRepository.findBookingForVerification.mockResolvedValue({
+        ...validBookingDetails,
+        isSplit: true,
+      });
+      mockStaffRepository.isStaffAssignedToEvent.mockResolvedValue(true);
+
+      await expect(
+        checkInService.verifyTicket(makeSignedQrString(), staffId)
+      ).rejects.toBe(ERRORS.QR_CODE_INVALIDATED);
+
+      mockStaffRepository.findTicketForVerification.mockResolvedValue({
+        ...validBookingDetails,
+        ticketId,
+        seatNumber: 1,
+        qrVersion: 2,
+        tickets: 1,
+        attendeeName: 'Bob Recipient',
+        attendeeEmail: 'bob@example.com',
+      });
+
+      // Stale QR version (qrVersion=1 when DB is at 2) rejected
+      await expect(
+        checkInService.verifyTicket(
+          makeSignedIndividualQrString({ qrVersion: 1 }),
+          staffId
+        )
+      ).rejects.toBe(ERRORS.QR_CODE_INVALIDATED);
+
+      // Current QR version (qrVersion=2) verifies cleanly
+      const verified = await checkInService.verifyTicket(
+        makeSignedIndividualQrString({ qrVersion: 2 }),
+        staffId
+      );
+      expect(verified.verificationStatus).toBe('valid');
+      expect(verified.canCheckIn).toBe(true);
+      expect(verified.booking.attendeeEmail).toBe('bob@example.com');
+      expect(verified.booking.ticketId).toBe(ticketId);
+
+      // Atomic individual ticket check-in
+      mockStaffRepository.checkInIndividualTicketAtomic.mockResolvedValue({
+        ...validBookingDetails,
+        ticketId,
+        seatNumber: 1,
+        qrVersion: 2,
+        tickets: 1,
+        attendeeName: 'Bob Recipient',
+        attendeeEmail: 'bob@example.com',
+        checkInStatus: 'checked_in',
+        checkedInAt: fixedNow,
+        checkedInBy: staffId,
+      });
+      const checkedIn = await checkInService.checkInTicket(
+        makeSignedIndividualQrString({ qrVersion: 2 }),
+        staffId
+      );
+      expect(
+        mockStaffRepository.checkInIndividualTicketAtomic
+      ).toHaveBeenCalledWith({
+        ticketId,
+        bookingId,
+        eventId,
+        qrVersion: 2,
+        staffId,
+        now: fixedNow,
+      });
+      expect(checkedIn.booking.checkInStatus).toBe('checked_in');
     });
   });
 });
