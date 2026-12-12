@@ -2,7 +2,7 @@
 
 A full-stack Event Ticket Booking System built with Node.js, TypeScript, Express, PostgreSQL (Neon), Prisma ORM, React, Vite, and Tailwind CSS.
 
-> **Current Status:** Module 15 (Event Staff role, dedicated Admin & Staff login portal, Event Staff management, QR code verification & atomic ticket check-in) implemented and verified.
+> **Current Status:** Module 16 (Ticket Splitting & Sharing, recipient search & recent suggestions, individual QR rotation, and transfer history) implemented and verified.
 
 ## Project Structure
 
@@ -96,6 +96,8 @@ The PostgreSQL schema ([`Backend/prisma/schema.sql`](Backend/prisma/schema.sql) 
 - **TicketClass (`ticket_classes`)**: UUID primary key, `event_id` foreign key (`ON DELETE CASCADE`), non-empty name (case-insensitive unique per event), `price >= 0`, `available_seats >= 0`, `currency = 'INR'`, and PostgreSQL trigger enforcing `1`–`10` classes per event.
 - **EventStaffAssignment (`event_staff_assignments`)**: UUID primary key, `staff_id` and `event_id` foreign keys (`ON DELETE CASCADE`), `assigned_by` (`ON DELETE SET NULL`), `UNIQUE (staff_id, event_id)`, and PostgreSQL trigger verifying `staff_id` has role `'event_staff'` and `assigned_by` has role `'admin'`.
 - **Booking (`bookings`)**: UUID primary key, `user_id`, `event_id`, and optional `ticket_class_id` foreign keys (`ON DELETE RESTRICT`), `ticket_class_name`, `tickets > 0`, `unit_price`, `base_amount`, `gst_rate`, `gst_amount`, `total_price`, `currency = 'INR'`, `booked_at` timestamp, `status` (`'confirmed'` or `'cancelled'`), `check_in_status` (`'not_checked_in'` or `'checked_in'`), `checked_in_at`, and `checked_in_by` (`ON DELETE SET NULL`), with DB check constraints preventing cancelled check-ins and enforcing check-in timestamp consistency.
+- **Ticket (`tickets`)**: Individual seat-level ticket records (`booking_id`, `event_id`, `original_owner_id`, `current_owner_id`, `seat_number`, `qr_version`, `status`, `check_in_status`), enforcing `UNIQUE (booking_id, seat_number)` and PostgreSQL trigger `tickets_within_booking_count` so ticket count never exceeds purchased `bookings.tickets`.
+- **TicketTransfer & TicketTransferItem (`ticket_transfers`, `ticket_transfer_items`)**: Immutable audit log of ownership transfers (`sender_id <> recipient_id`, `ticket_count > 0`, `status IN ('pending', 'accepted', 'rejected', 'cancelled')`, `UNIQUE (transfer_id, ticket_id)`).
 
 ### Safe Event-Deletion Policy
 
@@ -327,3 +329,15 @@ Atomically cancels a confirmed booking inside a PostgreSQL transaction before th
 - `GET /api/staff/events/:eventId` — Retrieve one assigned event (returns `403` `30006` `STAFF_NOT_ASSIGNED_TO_EVENT` for unassigned events).
 - `POST /api/staff/tickets/verify` — Verify an HMAC-signed ticket QR payload (`{ qrData, eventId? }`), checking booking existence, assigned event authorization, and returning `verificationStatus` (`valid`, `already_checked_in`, or `cancelled`) with attendee/booking details.
 - `POST /api/staff/tickets/check-in` — Atomically mark a confirmed booking as `checked_in` inside a PostgreSQL transaction (`SELECT ... FOR UPDATE`), storing `checkedInAt` and `checkedInBy`. Rejects invalid QRs (`400` `50009`), unassigned events (`403` `30006`), cancelled bookings (`409` `50011`), and duplicate/concurrent check-ins (`409` `50010`).
+
+## Ticket Splitting & Sharing Endpoints (`user` Only)
+
+Transfers use an immediate atomic ownership-transfer workflow (`status: "accepted"`) inside a PostgreSQL `FOR UPDATE` transaction. Splitting preserves the original booking's `totalPrice` and GST breakdown, rotates `qrVersion` on each transferred ticket to immediately invalidate the prior owner's QR code (and invalidates the consolidated `v1` booking QR), and supports re-sharing by recipients.
+
+- `POST /api/bookings/:id/split` — Atomically splits `{ ticketIds, recipientEmail }` to an existing standard `user` account (rejects self-sharing, non-owners, cancelled/checked-in/started-event tickets, and non-user recipients).
+- `GET /api/tickets/recipients/search?q=<partial>&limit=8` — Case-insensitive partial email search over registered `user` accounts (excluding self).
+- `GET /api/tickets/recipients/recent` — Returns the last 3 unique recipient emails from the authenticated user's own transfer history.
+- `GET /api/tickets/transfers/sent` — Lists tickets shared by the authenticated user.
+- `GET /api/tickets/transfers/received` — Lists tickets received by the authenticated user.
+- `GET /api/tickets/received` — Lists received tickets grouped by booking with `originalOwner`, `sharedBy`, transfer status/date, and individual `v2` QR passes.
+- `GET /api/tickets/:ticketId/pass` — Returns an individual downloadable pass for any ticket currently owned by the authenticated user.

@@ -15,6 +15,7 @@ interface BookingStubCardProps {
   isDownloading?: boolean;
   onConfirmCancel: (bookingId: string) => Promise<void>;
   onDownloadTicket?: (bookingId: string) => Promise<void>;
+  onSelectSplit?: (booking: Booking) => void;
 }
 
 export function BookingStubCard({
@@ -24,6 +25,7 @@ export function BookingStubCard({
   isDownloading = false,
   onConfirmCancel,
   onDownloadTicket,
+  onSelectSplit,
 }: BookingStubCardProps) {
   const [confirming, setConfirming] = useState(false);
 
@@ -32,7 +34,18 @@ export function BookingStubCard({
   const hasStarted = !Number.isNaN(startMs) && startMs <= nowMs;
   const isConfirmed = booking.status === 'confirmed';
   const isCheckedIn = booking.checkInStatus === 'checked_in';
-  const canCancel = isConfirmed && !isCheckedIn && !hasStarted;
+  const isSplit = Boolean(booking.isSplit);
+  const ownedTickets = booking.ownedTickets ?? [];
+  const ownedCount = booking.ownedTicketsCount ?? booking.tickets;
+  const eligibleSplitCount = ownedTickets.filter(
+    (t) => t.status === 'confirmed' && t.checkInStatus === 'not_checked_in'
+  ).length;
+  const canSplit =
+    isConfirmed &&
+    !hasStarted &&
+    eligibleSplitCount > 0 &&
+    Boolean(onSelectSplit);
+  const canCancel = isConfirmed && !isCheckedIn && !isSplit && !hasStarted;
 
   const { date, time } = event
     ? formatEventDateTime(event.eventStart)
@@ -116,6 +129,29 @@ export function BookingStubCard({
           <p className="font-mono text-[11px] text-[var(--ink-subtle)] pt-1">
             Booked {formatTimestamp(booking.bookedAt)} · ID {booking.id}
           </p>
+
+          {booking.sharedTransfers && booking.sharedTransfers.length > 0 && (
+            <div className="pt-2 space-y-1.5">
+              <p className="font-mono text-[10px] font-semibold uppercase tracking-wider text-[var(--ink-subtle)]">
+                Shared Tickets
+              </p>
+              {booking.sharedTransfers.map((tr) => (
+                <div
+                  key={tr.id}
+                  className="rounded-lg border border-[var(--border-hairline)] bg-[var(--surface-canvas)] px-2.5 py-1.5 font-mono text-[11px] text-[var(--ink-muted)]"
+                >
+                  Shared {tr.ticketCount}{' '}
+                  {tr.ticketCount === 1 ? 'ticket' : 'tickets'} (
+                  {tr.seatNumbers.map((s) => `#${s}`).join(', ')}) with{' '}
+                  <span className="font-semibold text-[var(--ink-primary)]">
+                    {tr.recipient.email}
+                  </span>{' '}
+                  · {formatTimestamp(tr.transferredAt)} ·{' '}
+                  <span className="uppercase">{tr.status}</span>
+                </div>
+              ))}
+            </div>
+          )}
         </div>
       </div>
 
@@ -142,6 +178,11 @@ export function BookingStubCard({
               {booking.tickets} {booking.tickets === 1 ? 'ticket' : 'tickets'}
               {booking.ticketClassName ? ` · ${booking.ticketClassName}` : ''}
             </p>
+            {isSplit && (
+              <p className="font-mono text-xs font-semibold text-[var(--accent)]">
+                Owned {ownedCount} of {booking.tickets}
+              </p>
+            )}
             <p className="font-mono text-[11px] text-[var(--ink-subtle)]">
               Base {formatCurrency(baseAmount)} + GST ({gstRate}%){' '}
               {formatCurrency(gstAmount)}
@@ -170,10 +211,55 @@ export function BookingStubCard({
               </div>
             </div>
           )}
+
+          {isConfirmed && isSplit && ownedTickets.length > 0 && (
+            <div className="space-y-2">
+              <p className="font-mono text-[10px] font-semibold uppercase tracking-[0.16em] text-[var(--accent)]">
+                Your Remaining Individual Passes ({ownedTickets.length})
+              </p>
+              {ownedTickets.map((ticket) => (
+                <div
+                  key={ticket.id}
+                  className="flex items-center gap-2.5 rounded-xl border border-[var(--border-hairline)] bg-[var(--surface-elevated)] p-2"
+                >
+                  {ticket.qrCodeDataUrl && (
+                    <div className="shrink-0 rounded-md border border-[var(--border-strong)] bg-white p-1">
+                      <img
+                        src={ticket.qrCodeDataUrl}
+                        alt={`Seat #${ticket.seatNumber} QR code`}
+                        className="h-14 w-14 object-contain"
+                      />
+                    </div>
+                  )}
+                  <div className="min-w-0">
+                    <p className="font-mono text-xs font-semibold text-[var(--ink-primary)]">
+                      Seat #{ticket.seatNumber}
+                    </p>
+                    <p className="font-mono text-[10px] text-[var(--ink-muted)]">
+                      {ticket.checkInStatus === 'checked_in'
+                        ? 'Checked In'
+                        : 'Valid Pass'}
+                    </p>
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
         </div>
 
         <div className="space-y-2.5">
-          {isConfirmed && onDownloadTicket && (
+          {canSplit && onSelectSplit && (
+            <Button
+              type="button"
+              variant="secondary"
+              onClick={() => onSelectSplit(booking)}
+              className="w-full px-3 py-2 text-xs"
+            >
+              Split Tickets
+            </Button>
+          )}
+
+          {isConfirmed && !isSplit && onDownloadTicket && (
             <Button
               type="button"
               variant="primary"
@@ -232,7 +318,9 @@ export function BookingStubCard({
                 ? 'Cancelled · Seats Restored'
                 : isCheckedIn
                   ? 'Checked In · Pass Redeemed'
-                  : 'Cancellation Closed · Event Started'}
+                  : isSplit
+                    ? 'Split Booking · Cancellation Locked'
+                    : 'Cancellation Closed · Event Started'}
             </p>
           )}
         </div>

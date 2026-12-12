@@ -508,118 +508,118 @@ and the commit is pushed to the remote repository.
 
 #### 1. Database and Ticket Ownership
 
-- [ ] Introduce individual ticket records associated with a booking.
-- [ ] Each ticket should have a unique ticket ID.
-- [ ] Associate each ticket with its current owner.
-- [ ] Maintain the original booking reference for every ticket.
-- [ ] Track the original booking owner and current ticket owner separately.
-- [ ] Add ticket ownership transfer history.
-- [ ] Store sender, recipient, transfer timestamp and transfer status.
-- [ ] Define appropriate transfer statuses (e.g. `pending`, `accepted`, `rejected`, `cancelled`).
-- [ ] Ensure ticket ownership cannot be duplicated or transferred to multiple users simultaneously.
-- [ ] Ensure the sum of split tickets not greater than the purchased ticket count 
-- [ ] Add appropriate database constraints and indexes.
+- [x] Introduce individual ticket records associated with a booking.
+- [x] Each ticket should have a unique ticket ID.
+- [x] Associate each ticket with its current owner.
+- [x] Maintain the original booking reference for every ticket.
+- [x] Track the original booking owner and current ticket owner separately.
+- [x] Add ticket ownership transfer history.
+- [x] Store sender, recipient, transfer timestamp and transfer status.
+- [x] Define appropriate transfer statuses (e.g. `pending`, `accepted`, `rejected`, `cancelled`).
+- [x] Ensure ticket ownership cannot be duplicated or transferred to multiple users simultaneously.
+- [x] Ensure the sum of split tickets not greater than the purchased ticket count 
+- [x] Add appropriate database constraints and indexes.
 
 #### 2. Ticket Splitting API
 
-- [ ] Implement an authenticated API to split tickets from an existing booking.
-- [ ] Allow users to select one or more tickets they want to share.
-- [ ] Allow users to enter the recipient's email address.
-- [ ] Validate that the recipient email belongs to an existing registered user.
-- [ ] Prevent users from sharing tickets with themselves.
-- [ ] Prevent users from splitting tickets they do not currently own.
-- [ ] Prevent sharing cancelled, checked-in or otherwise ineligible tickets.
-- [ ] Ensure the number of selected tickets does not exceed the available tickets owned by the sender.
-- [ ] Create a ticket transfer record for each sharing operation.
-- [ ] Ensure ticket ownership transfer is atomic.
-- [ ] Define whether transfers require recipient acceptance; implement the selected transfer workflow.
-- [ ] Prevent duplicate or conflicting transfer requests.
-- [ ] Return appropriate responses for invalid recipients and ineligible tickets.
+- [x] Implement an authenticated API to split tickets from an existing booking.
+- [x] Allow users to select one or more tickets they want to share.
+- [x] Allow users to enter the recipient's email address.
+- [x] Validate that the recipient email belongs to an existing registered user.
+- [x] Prevent users from sharing tickets with themselves.
+- [x] Prevent users from splitting tickets they do not currently own.
+- [x] Prevent sharing cancelled, checked-in or otherwise ineligible tickets.
+- [x] Ensure the number of selected tickets does not exceed the available tickets owned by the sender.
+- [x] Create a ticket transfer record for each sharing operation.
+- [x] Ensure ticket ownership transfer is atomic.
+- [x] Define whether transfers require recipient acceptance; implement the selected transfer workflow.
+- [x] Prevent duplicate or conflicting transfer requests.
+- [x] Return appropriate responses for invalid recipients and ineligible tickets.
 
 #### 3. Recipient Email Search and Suggestions
 
-- [ ] Implement an API to search registered users by email.
-- [ ] Support partial email matching while the user types.
-- [ ] Return matching registered users.
-- [ ] Limit search results to an appropriate number.
-- [ ] Implement an API to retrieve the last 3 unique recipient emails to whom the current user has previously split tickets.
-- [ ] Return suggestions based only on the authenticated user's own transfer history.
-- [ ] Exclude the current user's own email from recipient results.
-- [ ] Ensure users cannot retrieve another user's recipient history.
+- [x] Implement an API to search registered users by email.
+- [x] Support partial email matching while the user types.
+- [x] Return matching registered users.
+- [x] Limit search results to an appropriate number.
+- [x] Implement an API to retrieve the last 3 unique recipient emails to whom the current user has previously split tickets.
+- [x] Return suggestions based only on the authenticated user's own transfer history.
+- [x] Exclude the current user's own email from recipient results.
+- [x] Ensure users cannot retrieve another user's recipient history.
 
 #### 4. Ticket Transfer History
 
-- [ ] Implement an API to retrieve tickets received from other users.
-- [ ] Implement an API to retrieve tickets shared with other users.
-- [ ] Return sender and recipient information.
-- [ ] Return event details, ticket class and transfer timestamp.
-- [ ] Include transfer status.
-- [ ] Ensure users can access only transfer records involving their own account.
-- [ ] Preserve transfer history even after ownership changes.
-- [ ] Add tests for ticket ownership, transfer history and access restrictions.
+- [x] Implement an API to retrieve tickets received from other users.
+- [x] Implement an API to retrieve tickets shared with other users.
+- [x] Return sender and recipient information.
+- [x] Return event details, ticket class and transfer timestamp.
+- [x] Include transfer status.
+- [x] Ensure users can access only transfer records involving their own account.
+- [x] Preserve transfer history even after ownership changes.
+- [x] Add tests for ticket ownership, transfer history and access restrictions.
 
 #### 5. Booking and QR Code Integration
 
-- [ ] Update My Bookings API to return tickets grouped by current ownership.
-- [ ] Ensure ticket splitting updates the sender's available ticket count.
-- [ ] Ensure the recipient can see received tickets in My Bookings.
-- [ ] Generate a unique QR code for each individually owned ticket.
-- [ ] Ensure transferred tickets use the new owner's ticket identity/QR code.
-- [ ] Invalidate the previous owner's QR code after a successful transfer.
-- [ ] Ensure ticket check-in validates the current ticket owner and ticket status.
-- [ ] Prevent the same ticket from being checked in more than once.
-- [ ] Ensure splitting does not change the original booking's total payment or GST calculation.
-- [ ] Add tests for QR code validity before and after transfer.
-- [ ] Run tests, review changes, commit and push the backend module.
+- [x] Update My Bookings API to return tickets grouped by current ownership.
+- [x] Ensure ticket splitting updates the sender's available ticket count.
+- [x] Ensure the recipient can see received tickets in My Bookings.
+- [x] Generate a unique QR code for each individually owned ticket.
+- [x] Ensure transferred tickets use the new owner's ticket identity/QR code.
+- [x] Invalidate the previous owner's QR code after a successful transfer.
+- [x] Ensure ticket check-in validates the current ticket owner and ticket status.
+- [x] Prevent the same ticket from being checked in more than once.
+- [x] Ensure splitting does not change the original booking's total payment or GST calculation.
+- [x] Add tests for QR code validity before and after transfer.
+- [x] Run tests, review changes, commit and push the backend module.
 
 ### Frontend
 
 #### 1. Ticket Splitting Interface
 
-- [ ] Add a Split Tickets action to eligible bookings in My Bookings.
-- [ ] Display the tickets currently owned by the logged-in user.
-- [ ] Allow users to select the tickets they want to split.
-- [ ] Display the number of tickets selected.
-- [ ] Add an email input for the recipient.
-- [ ] Show matching registered user email suggestions while typing.
-- [ ] Display the last 3 unique recipient emails from whom/with whom the user has previously split tickets (recipient emails from the user's previous sharing history).
-- [ ] Allow users to select a suggested email.
-- [ ] Display the selected recipient before confirming the transfer.
-- [ ] Add a confirmation step before splitting tickets.
-- [ ] Display success and failure messages.
-- [ ] Update the sender's visible ticket count after a successful transfer.
+- [x] Add a Split Tickets action to eligible bookings in My Bookings.
+- [x] Display the tickets currently owned by the logged-in user.
+- [x] Allow users to select the tickets they want to split.
+- [x] Display the number of tickets selected.
+- [x] Add an email input for the recipient.
+- [x] Show matching registered user email suggestions while typing.
+- [x] Display the last 3 unique recipient emails from whom/with whom the user has previously split tickets (recipient emails from the user's previous sharing history).
+- [x] Allow users to select a suggested email.
+- [x] Display the selected recipient before confirming the transfer.
+- [x] Add a confirmation step before splitting tickets.
+- [x] Display success and failure messages.
+- [x] Update the sender's visible ticket count after a successful transfer.
 
 #### 2. My Bookings — Received and Shared Tickets
 
-- [ ] Display tickets received from other users in My Bookings.
-- [ ] Clearly distinguish tickets purchased by the user from tickets received through sharing.
-- [ ] Display who shared the ticket with the user.
-- [ ] Display the original booking owner where relevant.
-- [ ] Display tickets shared by the current user.
-- [ ] Display the recipient's email for tickets shared with another user.
-- [ ] Display transfer date and transfer status.
-- [ ] Keep received tickets accessible even if the recipient did not purchase the original booking.
-- [ ] Ensure the correct ticket QR code is displayed for the current owner.
-- [ ] Test ticket visibility before and after splitting.
+- [x] Display tickets received from other users in My Bookings.
+- [x] Clearly distinguish tickets purchased by the user from tickets received through sharing.
+- [x] Display who shared the ticket with the user.
+- [x] Display the original booking owner where relevant.
+- [x] Display tickets shared by the current user.
+- [x] Display the recipient's email for tickets shared with another user.
+- [x] Display transfer date and transfer status.
+- [x] Keep received tickets accessible even if the recipient did not purchase the original booking.
+- [x] Ensure the correct ticket QR code is displayed for the current owner.
+- [x] Test ticket visibility before and after splitting.
 
 #### 3. Final Testing and Integration
 
-- [ ] Test splitting one ticket from a multi-ticket booking.
-- [ ] Test splitting multiple tickets from a booking.
-- [ ] Test sharing with a valid registered email.
-- [ ] Test invalid and unregistered email addresses.
-- [ ] Test self-sharing prevention.
-- [ ] Test the last 3 recipient email suggestions.
-- [ ] Test partial email search and result selection.
-- [ ] Test concurrent or duplicate transfer attempts.
-- [ ] Test sender and recipient booking views.
-- [ ] Test QR code validity after ticket transfer.
-- [ ] Test check-in after ticket transfer.
-- [ ] Test unauthorized access to transfer history.
-- [ ] Verify original booking payment and GST values remain unchanged.
-- [ ] Run the complete backend and frontend test suites.
-- [ ] Update README and API documentation.
-- [ ] Review changes, commit and push the completed module.
+- [x] Test splitting one ticket from a multi-ticket booking.
+- [x] Test splitting multiple tickets from a booking.
+- [x] Test sharing with a valid registered email.
+- [x] Test invalid and unregistered email addresses.
+- [x] Test self-sharing prevention.
+- [x] Test the last 3 recipient email suggestions.
+- [x] Test partial email search and result selection.
+- [x] Test concurrent or duplicate transfer attempts.
+- [x] Test sender and recipient booking views.
+- [x] Test QR code validity after ticket transfer.
+- [x] Test check-in after ticket transfer.
+- [x] Test unauthorized access to transfer history.
+- [x] Verify original booking payment and GST values remain unchanged.
+- [x] Run the complete backend and frontend test suites.
+- [x] Update README and API documentation.
+- [x] Review changes, commit and push the completed module.
 
 
 ## 16. End-to-end verification and quality

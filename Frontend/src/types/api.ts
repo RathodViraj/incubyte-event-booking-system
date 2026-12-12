@@ -108,6 +108,105 @@ export interface Booking {
   event?: BookingEventSummary;
   qrPayload?: TicketQrPayload | null;
   qrCodeDataUrl?: string | null;
+  ownedTicketsCount?: number;
+  sharedTicketsCount?: number;
+  isSplit?: boolean;
+  ownedTickets?: OwnedTicketItem[];
+  sharedTransfers?: BookingSharedTransferSummary[];
+}
+
+export interface IndividualTicketQrPayload {
+  v: 2;
+  type: 'billet_individual_ticket';
+  ticketId: string;
+  bookingId: string;
+  eventId: string;
+  eventCode: string;
+  ticketClassId: string | null;
+  ticketClassName: string;
+  seatNumber: number;
+  qrVersion: number;
+  sig: string;
+}
+
+export type TicketTransferStatus =
+  'pending' | 'accepted' | 'rejected' | 'cancelled';
+
+export interface RecipientSuggestion {
+  id: string;
+  name: string;
+  email: string;
+}
+
+export interface RecentRecipientSuggestion extends RecipientSuggestion {
+  lastSharedAt: string;
+}
+
+export interface OwnedTicketItem {
+  id: string;
+  bookingId: string;
+  eventId: string;
+  originalOwnerId: string;
+  currentOwnerId: string;
+  seatNumber: number;
+  qrVersion: number;
+  status: BookingStatus;
+  checkInStatus: CheckInStatus;
+  checkedInAt: string | null;
+  checkedInBy: string | null;
+  ticketClassId: string | null;
+  ticketClassName: string;
+  qrPayload: IndividualTicketQrPayload | null;
+  qrCodeDataUrl: string | null;
+}
+
+export interface BookingSharedTransferSummary {
+  id: string;
+  recipient: RecipientSuggestion;
+  ticketCount: number;
+  status: TicketTransferStatus;
+  transferredAt: string;
+  seatNumbers: number[];
+}
+
+export interface TicketTransferRecord {
+  id: string;
+  bookingId: string;
+  eventId: string;
+  event: BookingEventSummary;
+  ticketClassName: string;
+  ticketCount: number;
+  status: TicketTransferStatus;
+  transferredAt: string;
+  sender: RecipientSuggestion;
+  recipient: RecipientSuggestion;
+  originalOwner: RecipientSuggestion;
+  tickets: Array<{ ticketId: string; seatNumber: number }>;
+}
+
+export interface ReceivedTicketGroup {
+  bookingId: string;
+  eventId: string;
+  event: BookingEventSummary;
+  ticketClassId: string | null;
+  ticketClassName: string;
+  bookedAt: string;
+  status: BookingStatus;
+  originalOwner: RecipientSuggestion;
+  sharedBy: RecipientSuggestion;
+  transferredAt: string;
+  transferStatus: TicketTransferStatus;
+  ownedTickets: OwnedTicketItem[];
+}
+
+export interface SplitTicketsRequest {
+  ticketIds: string[];
+  recipientEmail: string;
+}
+
+export interface SplitTicketsResponseData {
+  transfer: TicketTransferRecord;
+  remainingOwnedCount: number;
 }
 
 export interface TicketQrPayload {
@@ -225,6 +324,7 @@ export interface BookingResponseData {
 
 export interface BookingsListResponseData {
   bookings: Booking[];
+  receivedTicketGroups?: ReceivedTicketGroup[];
 }
 
 export interface TicketResponseData {
