@@ -4,6 +4,7 @@ export const MIN_TICKETS_PER_BOOKING = 1;
 export const MAX_TICKETS_PER_BOOKING = 10;
 
 export type BookingStatus = 'confirmed' | 'cancelled';
+export type CheckInStatus = 'not_checked_in' | 'checked_in';
 
 export interface BookingEventSummary {
   id: string;
@@ -33,6 +34,9 @@ export interface BookingEntity {
   totalPrice: number;
   currency: CurrencyCode;
   status: BookingStatus;
+  checkInStatus: CheckInStatus;
+  checkedInAt: Date | null;
+  checkedInBy: string | null;
   bookedAt: Date;
   updatedAt: Date;
 }

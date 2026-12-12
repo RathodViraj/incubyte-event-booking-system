@@ -145,6 +145,49 @@ describe('AuthService.login & JwtTokenService (unit)', () => {
     expect(adminResult.user.role).toBe('admin');
   });
 
+  it('enforces role matching for event_staff login portal', async () => {
+    const staffUser: UserEntity = {
+      ...existingUser,
+      id: '33333333-3333-4333-8333-333333333333',
+      email: 'staff@example.com',
+      role: 'event_staff',
+    };
+
+    mockUserRepository.findByEmail.mockResolvedValue(staffUser);
+    mockPasswordHasher.compare.mockResolvedValue(true);
+
+    await expect(
+      authService.login(
+        { email: 'staff@example.com', password: 'Password123!' },
+        'user'
+      )
+    ).rejects.toBe(ERRORS.FORBIDDEN);
+
+    await expect(
+      authService.login(
+        { email: 'staff@example.com', password: 'Password123!' },
+        'admin'
+      )
+    ).rejects.toBe(ERRORS.ADMIN_ONLY_ROUTE);
+
+    mockUserRepository.findByEmail.mockResolvedValue(existingUser);
+    await expect(
+      authService.login(
+        { email: 'alice@example.com', password: 'Password123!' },
+        'event_staff'
+      )
+    ).rejects.toBe(ERRORS.STAFF_ONLY_ROUTE);
+
+    mockUserRepository.findByEmail.mockResolvedValue(staffUser);
+    mockTokenService.sign.mockReturnValue('staff-jwt-token');
+    const staffResult = await authService.login(
+      { email: 'staff@example.com', password: 'Password123!' },
+      'event_staff'
+    );
+    expect(staffResult.token).toBe('staff-jwt-token');
+    expect(staffResult.user.role).toBe('event_staff');
+  });
+
   describe('JwtTokenService', () => {
     const secret = 'test-secret-key-at-least-32-chars-long';
 

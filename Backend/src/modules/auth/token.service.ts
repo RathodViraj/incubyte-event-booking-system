@@ -18,7 +18,7 @@ export interface ITokenService {
 }
 
 function isValidRole(value: unknown): value is UserRole {
-  return value === 'user' || value === 'admin';
+  return value === 'user' || value === 'admin' || value === 'event_staff';
 }
 
 export class JwtTokenService implements ITokenService {

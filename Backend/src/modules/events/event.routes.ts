@@ -72,12 +72,14 @@ export function createEventRouter(
 
   router.get(
     '/',
+    authorize('user', 'admin'),
     validateRequest({ query: listEventsQuerySchema }),
     eventController.listUpcomingEvents
   );
 
   router.get(
     '/search',
+    authorize('user', 'admin'),
     validateRequest({ query: searchEventsQuerySchema }),
     eventController.searchEvents
   );
@@ -93,6 +95,7 @@ export function createEventRouter(
 
   router.get(
     '/:id',
+    authorize('user', 'admin'),
     validateRequest({ params: eventIdParamSchema }),
     eventController.getEventById
   );
@@ -136,12 +139,14 @@ export function createEventRouter(
   // Separate Event Image Endpoints
   router.get(
     '/:id/images',
+    authorize('user', 'admin'),
     validateRequest({ params: eventIdParamSchema }),
     eventImageController.listImages
   );
 
   router.get(
     '/:id/images/primary',
+    authorize('user', 'admin'),
     validateRequest({ params: eventIdParamSchema }),
     eventImageController.getPrimaryImage
   );

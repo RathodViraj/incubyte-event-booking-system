@@ -1,7 +1,7 @@
 import { NextFunction, Request, Response } from 'express';
 import { ERRORS } from '../../src/errors';
 import { createAuthenticateMiddleware } from '../../src/middleware/authenticate';
-import { authorize } from '../../src/middleware/authorize';
+import { authorize, requireStaff } from '../../src/middleware/authorize';
 import { ITokenService } from '../../src/modules/auth/token.service';
 
 describe('Authentication and Authorization middleware (unit)', () => {
@@ -132,6 +132,37 @@ describe('Authentication and Authorization middleware (unit)', () => {
       adminOnlyMiddleware(
         {
           user: { id: 'a1', email: 'admin@example.com', role: 'admin' },
+        } as Request,
+        res,
+        next
+      );
+      expect(next).toHaveBeenCalledWith();
+    });
+
+    it('enforces STAFF_ONLY_ROUTE on requireStaff for non-staff roles and allows event_staff', () => {
+      requireStaff(
+        {
+          user: { id: 'u1', email: 'user@example.com', role: 'user' },
+        } as Request,
+        res,
+        next
+      );
+      expect(next).toHaveBeenCalledWith(ERRORS.STAFF_ONLY_ROUTE);
+
+      next.mockClear();
+      requireStaff(
+        {
+          user: { id: 'a1', email: 'admin@example.com', role: 'admin' },
+        } as Request,
+        res,
+        next
+      );
+      expect(next).toHaveBeenCalledWith(ERRORS.STAFF_ONLY_ROUTE);
+
+      next.mockClear();
+      requireStaff(
+        {
+          user: { id: 's1', email: 'staff@example.com', role: 'event_staff' },
         } as Request,
         res,
         next

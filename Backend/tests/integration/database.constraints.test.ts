@@ -481,4 +481,122 @@ describe('Database schema models and PostgreSQL constraints', () => {
       expect(remaining).toHaveLength(0);
     });
   });
+
+  describe('EventStaffAssignment and Booking check-in constraints (Module 15)', () => {
+    it('allows event_staff role on users and enforces unique & role-checked staff assignments', async () => {
+      const admin = await createTestUser({ role: 'admin' });
+      const staff = await createTestUser({ role: 'event_staff' });
+      const regularUser = await createTestUser({ role: 'user' });
+      const event = await createTestEvent();
+
+      expect(staff.role).toBe('event_staff');
+
+      const assignment = await prisma.eventStaffAssignment.create({
+        data: {
+          staffId: staff.id,
+          eventId: event.id,
+          assignedBy: admin.id,
+        },
+      });
+      expect(assignment.staffId).toBe(staff.id);
+      expect(assignment.eventId).toBe(event.id);
+      expect(assignment.assignedBy).toBe(admin.id);
+
+      // Duplicate assignment for same staff + event is rejected
+      await expectConstraintViolation(
+        prisma.eventStaffAssignment.create({
+          data: {
+            staffId: staff.id,
+            eventId: event.id,
+            assignedBy: admin.id,
+          },
+        }),
+        /P2002|23505|event_staff_assignments_unique_staff_event/
+      );
+
+      // Non-staff user cannot be assigned as event staff
+      await expectConstraintViolation(
+        prisma.eventStaffAssignment.create({
+          data: {
+            staffId: regularUser.id,
+            eventId: event.id,
+            assignedBy: admin.id,
+          },
+        }),
+        /event_staff_assignments_staff_role_check|23514/
+      );
+
+      // Non-admin user cannot be recorded as assigned_by
+      await expectConstraintViolation(
+        prisma.eventStaffAssignment.create({
+          data: {
+            staffId: staff.id,
+            eventId: (await createTestEvent()).id,
+            assignedBy: regularUser.id,
+          },
+        }),
+        /event_staff_assignments_assigned_by_role_check|23514/
+      );
+    });
+
+    it('enforces booking check-in status, timestamp consistency, and cancelled check-in guard', async () => {
+      const attendee = await createTestUser({ role: 'user' });
+      const staff = await createTestUser({ role: 'event_staff' });
+      const event = await createTestEvent({ availableSeats: 20 });
+
+      const booking = await prisma.booking.create({
+        data: {
+          userId: attendee.id,
+          eventId: event.id,
+          tickets: 1,
+          totalPrice: 50,
+        },
+      });
+      createdBookingIds.push(booking.id);
+
+      expect(booking.checkInStatus).toBe('not_checked_in');
+      expect(booking.checkedInAt).toBeNull();
+      expect(booking.checkedInBy).toBeNull();
+
+      // Invalid check_in_status
+      await expectConstraintViolation(
+        prisma.booking.update({
+          where: { id: booking.id },
+          data: { checkInStatus: 'pending' },
+        }),
+        /bookings_check_in_status_check|23514/
+      );
+
+      // Checked-in without timestamp violates consistency constraint
+      await expectConstraintViolation(
+        prisma.booking.update({
+          where: { id: booking.id },
+          data: { checkInStatus: 'checked_in', checkedInAt: null },
+        }),
+        /bookings_check_in_consistency_check|23514/
+      );
+
+      // Valid check-in update succeeds
+      const checkedIn = await prisma.booking.update({
+        where: { id: booking.id },
+        data: {
+          checkInStatus: 'checked_in',
+          checkedInAt: new Date(),
+          checkedInBy: staff.id,
+        },
+      });
+      expect(checkedIn.checkInStatus).toBe('checked_in');
+      expect(checkedIn.checkedInAt).toBeInstanceOf(Date);
+      expect(checkedIn.checkedInBy).toBe(staff.id);
+
+      // Checked-in booking cannot simultaneously be marked cancelled
+      await expectConstraintViolation(
+        prisma.booking.update({
+          where: { id: booking.id },
+          data: { status: 'cancelled' },
+        }),
+        /bookings_cancelled_cannot_check_in|23514/
+      );
+    });
+  });
 });

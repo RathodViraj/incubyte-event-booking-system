@@ -58,4 +58,23 @@ export class AuthController {
       next(error);
     }
   };
+
+  staffLogin = async (
+    req: Request,
+    res: Response,
+    next: NextFunction
+  ): Promise<void> => {
+    try {
+      const result = await this.authService.login(
+        req.body as LoginInput,
+        'event_staff'
+      );
+      res.status(200).json({
+        success: true,
+        data: result,
+      });
+    } catch (error) {
+      next(error);
+    }
+  };
 }

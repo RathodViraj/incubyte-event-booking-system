@@ -1,4 +1,4 @@
-export type UserRole = 'user' | 'admin';
+export type UserRole = 'user' | 'admin' | 'event_staff';
 
 export interface UserEntity {
   id: string;

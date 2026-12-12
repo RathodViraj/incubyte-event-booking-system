@@ -48,7 +48,10 @@ describe('POST /api/auth/login & protected auth middleware (integration)', () =>
     });
   }
 
-  async function seedUser(role: 'user' | 'admin', password = 'Password123!') {
+  async function seedUser(
+    role: 'user' | 'admin' | 'event_staff',
+    password = 'Password123!'
+  ) {
     const email = uniqueEmail(`login-${role}`);
     createdEmails.push(email);
     const passwordHash = await bcrypt.hash(password, 10);
@@ -238,6 +241,70 @@ describe('POST /api/auth/login & protected auth middleware (integration)', () =>
 
       expect(res.status).toBe(401);
       expect(res.body.error.code).toBe(ERRORS.INVALID_CREDENTIALS.errorCode);
+    });
+  });
+
+  describe('POST /api/auth/staff/login', () => {
+    it('logs in an event_staff user and returns JWT with event_staff role', async () => {
+      const app = buildAuthTestApp();
+      const { user, password } = await seedUser('event_staff');
+
+      const res = await request(app)
+        .post('/api/auth/staff/login')
+        .send({
+          email: `  ${user.email.toUpperCase()}  `,
+          password,
+        });
+
+      expect(res.status).toBe(200);
+      expect(res.body.success).toBe(true);
+      expect(res.body.data.user.role).toBe('event_staff');
+
+      const decoded = jwt.verify(res.body.data.token, testSecret) as {
+        sub: string;
+        role: string;
+      };
+      expect(decoded.sub).toBe(user.id);
+      expect(decoded.role).toBe('event_staff');
+    });
+
+    it('rejects standard user and admin accounts on staff login endpoint with 403 STAFF_ONLY_ROUTE', async () => {
+      const app = buildAuthTestApp();
+      const regular = await seedUser('user');
+      const admin = await seedUser('admin');
+
+      for (const account of [regular, admin]) {
+        const res = await request(app).post('/api/auth/staff/login').send({
+          email: account.user.email,
+          password: account.password,
+        });
+
+        expect(res.status).toBe(403);
+        expect(res.body.error.code).toBe(ERRORS.STAFF_ONLY_ROUTE.errorCode);
+      }
+    });
+
+    it('rejects event_staff accounts on standard user and admin login endpoints', async () => {
+      const app = buildAuthTestApp();
+      const { user, password } = await seedUser('event_staff');
+
+      const userLoginRes = await request(app).post('/api/auth/login').send({
+        email: user.email,
+        password,
+      });
+      expect(userLoginRes.status).toBe(403);
+      expect(userLoginRes.body.error.code).toBe(ERRORS.FORBIDDEN.errorCode);
+
+      const adminLoginRes = await request(app)
+        .post('/api/auth/admin/login')
+        .send({
+          email: user.email,
+          password,
+        });
+      expect(adminLoginRes.status).toBe(403);
+      expect(adminLoginRes.body.error.code).toBe(
+        ERRORS.ADMIN_ONLY_ROUTE.errorCode
+      );
     });
   });
 

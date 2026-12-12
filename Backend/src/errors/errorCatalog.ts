@@ -59,6 +59,7 @@ export const ERRORS = {
     20010,
     401
   ),
+  STAFF_ONLY_ROUTE: new RequestError('Event staff access required', 20011, 403),
 
   // User (3xxxx)
   USER_NOT_FOUND: new RequestError('User not found', 30001, 404),
@@ -66,6 +67,26 @@ export const ERRORS = {
     'An account with this email already exists',
     30002,
     409
+  ),
+  STAFF_NOT_FOUND: new RequestError(
+    'Event staff account not found',
+    30003,
+    404
+  ),
+  USER_NOT_STAFF: new RequestError(
+    'User account does not have event_staff role',
+    30004,
+    400
+  ),
+  STAFF_ALREADY_ASSIGNED: new RequestError(
+    'Staff member is already assigned to this event',
+    30005,
+    409
+  ),
+  STAFF_NOT_ASSIGNED_TO_EVENT: new RequestError(
+    'Event staff member is not assigned to this event',
+    30006,
+    403
   ),
 
   // Event (4xxxx)
@@ -163,6 +184,26 @@ export const ERRORS = {
   TICKET_UNAVAILABLE_FOR_CANCELLED_BOOKING: new RequestError(
     'Ticket cannot be downloaded for a cancelled booking',
     50008,
+    409
+  ),
+  INVALID_QR_CODE: new RequestError(
+    'Invalid or tampered ticket QR code',
+    50009,
+    400
+  ),
+  BOOKING_ALREADY_CHECKED_IN: new RequestError(
+    'Ticket has already been checked in',
+    50010,
+    409
+  ),
+  CHECK_IN_CANCELLED_BOOKING: new RequestError(
+    'Cancelled booking cannot be checked in',
+    50011,
+    409
+  ),
+  CANNOT_CANCEL_CHECKED_IN_BOOKING: new RequestError(
+    'Checked-in booking cannot be cancelled',
+    50012,
     409
   ),
 } as const;

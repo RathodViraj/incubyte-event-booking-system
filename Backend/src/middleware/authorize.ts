@@ -14,6 +14,10 @@ export function authorize(...allowedRoles: UserRole[]) {
         next(ERRORS.ADMIN_ONLY_ROUTE);
         return;
       }
+      if (allowedRoles.length === 1 && allowedRoles[0] === 'event_staff') {
+        next(ERRORS.STAFF_ONLY_ROUTE);
+        return;
+      }
       next(ERRORS.FORBIDDEN);
       return;
     }
@@ -23,3 +27,4 @@ export function authorize(...allowedRoles: UserRole[]) {
 }
 
 export const requireAdmin = authorize('admin');
+export const requireStaff = authorize('event_staff');

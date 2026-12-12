@@ -21,7 +21,7 @@ CREATE TABLE IF NOT EXISTS users (
         CHECK (LENGTH(TRIM(email)) > 0),
 
     CONSTRAINT users_role_check
-        CHECK (role IN ('user', 'admin'))
+        CHECK (role IN ('user', 'admin', 'event_staff'))
 );
 
 -- Case-insensitive email uniqueness
@@ -165,6 +165,9 @@ CREATE TABLE IF NOT EXISTS bookings (
     currency VARCHAR(10) NOT NULL DEFAULT 'INR',
 
     status VARCHAR(20) NOT NULL DEFAULT 'confirmed',
+    check_in_status VARCHAR(20) NOT NULL DEFAULT 'not_checked_in',
+    checked_in_at TIMESTAMPTZ,
+    checked_in_by UUID,
 
     booked_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
     updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
@@ -183,6 +186,11 @@ CREATE TABLE IF NOT EXISTS bookings (
         FOREIGN KEY (ticket_class_id)
         REFERENCES ticket_classes(id)
         ON DELETE RESTRICT,
+
+    CONSTRAINT bookings_checked_in_by_fk
+        FOREIGN KEY (checked_in_by)
+        REFERENCES users(id)
+        ON DELETE SET NULL,
 
     CONSTRAINT bookings_tickets_positive
         CHECK (tickets > 0),
@@ -206,7 +214,19 @@ CREATE TABLE IF NOT EXISTS bookings (
         CHECK (currency = 'INR'),
 
     CONSTRAINT bookings_status_check
-        CHECK (status IN ('confirmed', 'cancelled'))
+        CHECK (status IN ('confirmed', 'cancelled')),
+
+    CONSTRAINT bookings_check_in_status_check
+        CHECK (check_in_status IN ('not_checked_in', 'checked_in')),
+
+    CONSTRAINT bookings_check_in_consistency_check
+        CHECK (
+            (check_in_status = 'not_checked_in' AND checked_in_at IS NULL AND checked_in_by IS NULL)
+            OR (check_in_status = 'checked_in' AND checked_in_at IS NOT NULL)
+        ),
+
+    CONSTRAINT bookings_cancelled_cannot_check_in
+        CHECK (NOT (status = 'cancelled' AND check_in_status = 'checked_in'))
 );
 
 CREATE INDEX IF NOT EXISTS bookings_user_index
@@ -290,3 +310,75 @@ CREATE TRIGGER event_images_limit_trigger
     BEFORE INSERT OR UPDATE ON event_images
     FOR EACH ROW
     EXECUTE FUNCTION enforce_event_image_limit();
+
+
+-- =========================================
+-- 6. EVENT STAFF ASSIGNMENTS
+-- =========================================
+
+CREATE TABLE IF NOT EXISTS event_staff_assignments (
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    staff_id UUID NOT NULL,
+    event_id UUID NOT NULL,
+    assigned_by UUID,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+
+    CONSTRAINT event_staff_assignments_staff_fk
+        FOREIGN KEY (staff_id)
+        REFERENCES users(id)
+        ON DELETE CASCADE,
+
+    CONSTRAINT event_staff_assignments_event_fk
+        FOREIGN KEY (event_id)
+        REFERENCES events(id)
+        ON DELETE CASCADE,
+
+    CONSTRAINT event_staff_assignments_assigned_by_fk
+        FOREIGN KEY (assigned_by)
+        REFERENCES users(id)
+        ON DELETE SET NULL,
+
+    CONSTRAINT event_staff_assignments_unique_staff_event
+        UNIQUE (staff_id, event_id)
+);
+
+CREATE INDEX IF NOT EXISTS event_staff_assignments_staff_index
+    ON event_staff_assignments (staff_id);
+
+CREATE INDEX IF NOT EXISTS event_staff_assignments_event_index
+    ON event_staff_assignments (event_id);
+
+CREATE INDEX IF NOT EXISTS bookings_event_checkin_index
+    ON bookings (event_id, check_in_status);
+
+CREATE OR REPLACE FUNCTION enforce_event_staff_assignment_roles()
+RETURNS TRIGGER AS $$
+DECLARE
+    staff_role VARCHAR(20);
+    assigner_role VARCHAR(20);
+BEGIN
+    IF TG_OP = 'INSERT' OR NEW.staff_id IS DISTINCT FROM OLD.staff_id THEN
+        SELECT role INTO staff_role FROM users WHERE id = NEW.staff_id;
+        IF staff_role IS DISTINCT FROM 'event_staff' THEN
+            RAISE EXCEPTION 'Assigned staff_id must reference a user with role event_staff'
+                USING ERRCODE = '23514', CONSTRAINT = 'event_staff_assignments_staff_role_check';
+        END IF;
+    END IF;
+
+    IF NEW.assigned_by IS NOT NULL AND (TG_OP = 'INSERT' OR NEW.assigned_by IS DISTINCT FROM OLD.assigned_by) THEN
+        SELECT role INTO assigner_role FROM users WHERE id = NEW.assigned_by;
+        IF assigner_role IS DISTINCT FROM 'admin' THEN
+            RAISE EXCEPTION 'assigned_by must reference a user with role admin'
+                USING ERRCODE = '23514', CONSTRAINT = 'event_staff_assignments_assigned_by_role_check';
+        END IF;
+    END IF;
+
+    RETURN NEW;
+END;
+$$ LANGUAGE plpgsql;
+
+DROP TRIGGER IF EXISTS event_staff_assignments_role_trigger ON event_staff_assignments;
+CREATE TRIGGER event_staff_assignments_role_trigger
+    BEFORE INSERT OR UPDATE ON event_staff_assignments
+    FOR EACH ROW
+    EXECUTE FUNCTION enforce_event_staff_assignment_roles();

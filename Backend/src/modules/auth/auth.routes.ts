@@ -38,5 +38,11 @@ export function createAuthRouter(controller?: AuthController): Router {
     authController.adminLogin
   );
 
+  router.post(
+    '/staff/login',
+    validateRequest({ body: loginSchema }),
+    authController.staffLogin
+  );
+
   return router;
 }

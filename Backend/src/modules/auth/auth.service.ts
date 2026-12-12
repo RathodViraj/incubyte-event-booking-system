@@ -59,9 +59,13 @@ export class AuthService {
     }
 
     if (requiredRole && user.role !== requiredRole) {
-      throw requiredRole === 'admin'
-        ? ERRORS.ADMIN_ONLY_ROUTE
-        : ERRORS.FORBIDDEN;
+      if (requiredRole === 'admin') {
+        throw ERRORS.ADMIN_ONLY_ROUTE;
+      }
+      if (requiredRole === 'event_staff') {
+        throw ERRORS.STAFF_ONLY_ROUTE;
+      }
+      throw ERRORS.FORBIDDEN;
     }
 
     const token = this.tokenService.sign({

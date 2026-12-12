@@ -27,6 +27,9 @@ describe('BookingService (unit)', () => {
     totalPrice: 176.96,
     currency: 'INR',
     status: 'confirmed',
+    checkInStatus: 'not_checked_in',
+    checkedInAt: null,
+    checkedInBy: null,
     bookedAt: fixedNow,
     updatedAt: fixedNow,
     event: {

@@ -34,6 +34,9 @@ describe('TicketQrService & TicketService (unit)', () => {
     totalPrice: 17700,
     currency: 'INR',
     status: 'confirmed',
+    checkInStatus: 'not_checked_in',
+    checkedInAt: null,
+    checkedInBy: null,
     bookedAt: new Date('2026-12-11T10:15:00.000Z'),
     updatedAt: new Date('2026-12-11T10:15:00.000Z'),
     event: {

@@ -6,6 +6,7 @@ import {
   BookingStatus,
   BookingWithEventEntity,
   CancelBookingAtomicInput,
+  CheckInStatus,
   CreateBookingAtomicInput,
 } from './booking.types';
 
@@ -42,6 +43,7 @@ interface LockedBookingRow {
   ticket_class_id: string | null;
   tickets: number;
   status: string;
+  check_in_status: string;
 }
 
 interface LockedEventStartRow {
@@ -67,6 +69,9 @@ function mapPrismaBookingWithEvent(
     totalPrice: Number(booking.totalPrice),
     currency: DEFAULT_CURRENCY,
     status: booking.status as BookingStatus,
+    checkInStatus: (booking.checkInStatus ?? 'not_checked_in') as CheckInStatus,
+    checkedInAt: booking.checkedInAt ?? null,
+    checkedInBy: booking.checkedInBy ?? null,
     bookedAt: booking.bookedAt,
     updatedAt: booking.updatedAt,
     event: {
@@ -250,7 +255,7 @@ export class PrismaBookingRepository implements IBookingRepository {
         // Lock the booking row first so concurrent cancellations serialize
         // and cannot restore seats more than once.
         const lockedBookings = await tx.$queryRaw<LockedBookingRow[]>`
-          SELECT id, user_id, event_id, ticket_class_id, tickets, status
+          SELECT id, user_id, event_id, ticket_class_id, tickets, status, check_in_status
           FROM bookings
           WHERE id = ${input.bookingId}::uuid
           FOR UPDATE
@@ -267,6 +272,10 @@ export class PrismaBookingRepository implements IBookingRepository {
 
         if (lockedBooking.status === 'cancelled') {
           throw ERRORS.BOOKING_ALREADY_CANCELLED;
+        }
+
+        if (lockedBooking.check_in_status === 'checked_in') {
+          throw ERRORS.CANNOT_CANCEL_CHECKED_IN_BOOKING;
         }
 
         const lockedEvents = await tx.$queryRaw<LockedEventStartRow[]>`
@@ -292,6 +301,7 @@ export class PrismaBookingRepository implements IBookingRepository {
             id: input.bookingId,
             userId: input.userId,
             status: 'confirmed',
+            checkInStatus: 'not_checked_in',
           },
           data: {
             status: 'cancelled',

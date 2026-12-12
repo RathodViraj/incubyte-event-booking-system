@@ -64,7 +64,7 @@ export function createBookingRouter(
 
   const router = Router();
 
-  router.use(authenticate);
+  router.use(authenticate, authorize('user', 'admin'));
   router.get('/me', controller.getMyBookings);
   router.get(
     '/:id/ticket',

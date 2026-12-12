@@ -20,7 +20,7 @@ export class BookingService {
     ticketClassId?: string,
     userRole: UserRole = 'user'
   ): Promise<BookingWithEventEntity> {
-    if (userRole === 'admin') {
+    if (userRole !== 'user') {
       throw ERRORS.FORBIDDEN;
     }
 

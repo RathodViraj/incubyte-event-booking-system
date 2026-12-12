@@ -10,6 +10,8 @@ import {
 } from './modules/bookings/booking.routes';
 import { EventController } from './modules/events/event.controller';
 import { createEventRouter } from './modules/events/event.routes';
+import { StaffController } from './modules/staff/staff.controller';
+import { createStaffRouter } from './modules/staff/staff.routes';
 import { IImageStorageProvider } from './modules/storage/imageStorage.types';
 import { createImageStorageProvider } from './modules/storage/storage.factory';
 
@@ -17,6 +19,7 @@ export interface CreateAppOptions {
   corsOrigin?: string;
   eventController?: EventController;
   bookingController?: BookingController;
+  staffController?: StaffController;
   imageStorageProvider?: IImageStorageProvider;
   mountRoutes?: (app: Express) => void;
 }
@@ -69,6 +72,7 @@ export function createApp(options: CreateAppOptions = {}): Express {
       imageStorageProvider,
     })
   );
+  app.use('/api/staff', createStaffRouter(options.staffController));
 
   if (options.mountRoutes) {
     options.mountRoutes(app);
