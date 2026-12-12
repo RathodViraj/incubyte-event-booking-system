@@ -2,7 +2,7 @@
 
 A full-stack Event Ticket Booking System built with **Node.js**, **TypeScript**, **Express**, **PostgreSQL (Neon)**, **Prisma ORM**, **Redis**, **React**, **Vite**, and **Tailwind CSS**.
 
-**Live Deployment:** [Billet](https://incubyte-event-booking-system.vercel.app/)
+**Live Deployment:** [Billet](https://incubyte-event-booking-system.vercel.app/) || **Video Demo:** [YouTube](https://www.youtube.com/watch?v=JqeQc6DfdE8)
 
 ### Try It Live (Demo Accounts)
 
@@ -199,6 +199,11 @@ Administrators sign in via `/admin/login` to manage upcoming events, multi-tier 
 </picture>
 
 </details>
+
+### Downloaded Ticket 
+<picture>
+ <img alt="Downloaded Ticket" src="Screenshots/downloads/Downloaded-Ticket.png" />
+</picture>
 
 ---
 
