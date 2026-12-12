@@ -7,7 +7,9 @@ import {
   DEFAULT_EVENTS_LIMIT,
   DEFAULT_EVENTS_PAGE,
   EventEntity,
+  EventQueryOptions,
   EventSearchFilters,
+  HypeEventResult,
   PaginatedEventsResult,
   PaginationParams,
   UpdateEventData,
@@ -27,6 +29,29 @@ export class EventService {
     }
   }
 
+  private async attachUserHypedStatus(
+    events: EventEntity[],
+    userId?: string
+  ): Promise<EventEntity[]> {
+    if (
+      !userId ||
+      events.length === 0 ||
+      !this.eventRepository.findHypedEventIdsByUser
+    ) {
+      return events;
+    }
+
+    const hypedIds = await this.eventRepository.findHypedEventIdsByUser(
+      userId,
+      events.map((e) => e.id)
+    );
+
+    return events.map((ev) => ({
+      ...ev,
+      hasHyped: hypedIds.has(ev.id),
+    }));
+  }
+
   async createEvent(input: CreateEventData): Promise<EventEntity> {
     this.ensureFutureDate(input.eventStart);
 
@@ -40,13 +65,39 @@ export class EventService {
     return this.eventRepository.create(input);
   }
 
+  async getEventById(id: string, userId?: string): Promise<EventEntity> {
+    const event = await this.eventRepository.findById(id);
+    if (!event) {
+      throw ERRORS.EVENT_NOT_FOUND;
+    }
+
+    const [enriched] = await this.attachUserHypedStatus([event], userId);
+    return enriched;
+  }
+
   async listUpcomingEvents(
     pagination: PaginationParams = {
       page: DEFAULT_EVENTS_PAGE,
       limit: DEFAULT_EVENTS_LIMIT,
-    }
+    },
+    queryOptions?: EventQueryOptions,
+    userId?: string
   ): Promise<PaginatedEventsResult> {
-    return this.eventRepository.findUpcoming(this.nowProvider(), pagination);
+    const result = queryOptions
+      ? await this.eventRepository.findUpcoming(
+          this.nowProvider(),
+          pagination,
+          queryOptions
+        )
+      : await this.eventRepository.findUpcoming(this.nowProvider(), pagination);
+
+    const enrichedEvents = await this.attachUserHypedStatus(
+      result.events,
+      userId
+    );
+    return enrichedEvents === result.events
+      ? result
+      : { ...result, events: enrichedEvents };
   }
 
   async searchEvents(
@@ -54,13 +105,22 @@ export class EventService {
     pagination: PaginationParams = {
       page: DEFAULT_EVENTS_PAGE,
       limit: DEFAULT_EVENTS_LIMIT,
-    }
+    },
+    userId?: string
   ): Promise<PaginatedEventsResult> {
-    return this.eventRepository.searchUpcoming(
+    const result = await this.eventRepository.searchUpcoming(
       filters,
       this.nowProvider(),
       pagination
     );
+
+    const enrichedEvents = await this.attachUserHypedStatus(
+      result.events,
+      userId
+    );
+    return enrichedEvents === result.events
+      ? result
+      : { ...result, events: enrichedEvents };
   }
 
   async updateEvent(id: string, input: UpdateEventData): Promise<EventEntity> {
@@ -116,5 +176,29 @@ export class EventService {
     return ticketClassId !== undefined
       ? this.eventRepository.addSeats(id, seats, ticketClassId)
       : this.eventRepository.addSeats(id, seats);
+  }
+
+  async hypeEvent(eventId: string, userId: string): Promise<HypeEventResult> {
+    const event = await this.eventRepository.findById(eventId);
+    if (!event) {
+      throw ERRORS.EVENT_NOT_FOUND;
+    }
+
+    if (event.eventStart.getTime() <= this.nowProvider().getTime()) {
+      throw ERRORS.EVENT_ALREADY_STARTED;
+    }
+
+    return this.eventRepository.hypeEvent(eventId, userId);
+  }
+
+  async getUserHypedEvents(
+    requesterUserId: string,
+    targetUserId: string
+  ): Promise<EventEntity[]> {
+    if (requesterUserId !== targetUserId) {
+      throw ERRORS.FORBIDDEN;
+    }
+
+    return this.eventRepository.findHypedByUser(targetUserId);
   }
 }

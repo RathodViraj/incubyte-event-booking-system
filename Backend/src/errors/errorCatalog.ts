@@ -122,6 +122,11 @@ export const ERRORS = {
     40013,
     422
   ),
+  EVENT_ALREADY_HYPED: new RequestError(
+    'You have already hyped this event',
+    40014,
+    409
+  ),
 
   // Booking (5xxxx)
   BOOKING_NOT_FOUND: new RequestError('Booking not found', 50001, 404),

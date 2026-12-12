@@ -1,4 +1,5 @@
 import { NextFunction, Request, Response } from 'express';
+import { ERRORS } from '../../errors';
 import {
   AddSeatsInput,
   CreateEventInput,
@@ -6,6 +7,7 @@ import {
   ListEventsQuery,
   SearchEventsQuery,
   UpdateEventInput,
+  UserIdParam,
 } from './event.schema';
 import { EventService } from './event.service';
 import { DEFAULT_EVENTS_LIMIT, DEFAULT_EVENTS_PAGE } from './event.types';
@@ -51,17 +53,28 @@ export class EventController {
   };
 
   listUpcomingEvents = async (
-    _req: Request,
+    req: Request,
     res: Response,
     next: NextFunction
   ): Promise<void> => {
     try {
       const query = (res.locals.validatedQuery ??
         {}) as Partial<ListEventsQuery>;
-      const result = await this.eventService.listUpcomingEvents({
-        page: query.page ?? DEFAULT_EVENTS_PAGE,
-        limit: query.limit ?? DEFAULT_EVENTS_LIMIT,
-      });
+      const useCustomSort =
+        query.sortBy === 'most_hyped' || query.hypeInterval !== undefined;
+      const result = await this.eventService.listUpcomingEvents(
+        {
+          page: query.page ?? DEFAULT_EVENTS_PAGE,
+          limit: query.limit ?? DEFAULT_EVENTS_LIMIT,
+        },
+        useCustomSort
+          ? {
+              sortBy: query.sortBy,
+              hypeInterval: query.hypeInterval,
+            }
+          : undefined,
+        req.user?.id
+      );
       res.status(200).json({
         success: true,
         data: result,
@@ -72,7 +85,7 @@ export class EventController {
   };
 
   searchEvents = async (
-    _req: Request,
+    req: Request,
     res: Response,
     next: NextFunction
   ): Promise<void> => {
@@ -80,15 +93,116 @@ export class EventController {
       const {
         page = DEFAULT_EVENTS_PAGE,
         limit = DEFAULT_EVENTS_LIMIT,
+        sortBy,
+        hypeInterval,
         ...filters
       } = (res.locals.validatedQuery ?? {}) as Partial<SearchEventsQuery>;
-      const result = await this.eventService.searchEvents(filters, {
-        page,
-        limit,
-      });
+
+      const searchFilters = {
+        ...filters,
+        ...(sortBy === 'most_hyped' ? { sortBy } : {}),
+        ...(hypeInterval !== undefined ? { hypeInterval } : {}),
+      };
+
+      const result = await this.eventService.searchEvents(
+        searchFilters,
+        {
+          page,
+          limit,
+        },
+        req.user?.id
+      );
       res.status(200).json({
         success: true,
         data: result,
+      });
+    } catch (error) {
+      next(error);
+    }
+  };
+
+  getEventById = async (
+    req: Request,
+    res: Response,
+    next: NextFunction
+  ): Promise<void> => {
+    try {
+      const { id } = res.locals.validatedParams as EventIdParam;
+      const event = await this.eventService.getEventById(id, req.user?.id);
+      res.status(200).json({
+        success: true,
+        data: { event },
+      });
+    } catch (error) {
+      next(error);
+    }
+  };
+
+  hypeEvent = async (
+    req: Request,
+    res: Response,
+    next: NextFunction
+  ): Promise<void> => {
+    try {
+      if (!req.user) {
+        next(ERRORS.UNAUTHORIZED);
+        return;
+      }
+
+      const { id } = res.locals.validatedParams as EventIdParam;
+      const result = await this.eventService.hypeEvent(id, req.user.id);
+      res.status(201).json({
+        success: true,
+        data: result,
+      });
+    } catch (error) {
+      next(error);
+    }
+  };
+
+  getMyHypedEvents = async (
+    req: Request,
+    res: Response,
+    next: NextFunction
+  ): Promise<void> => {
+    try {
+      if (!req.user) {
+        next(ERRORS.UNAUTHORIZED);
+        return;
+      }
+
+      const events = await this.eventService.getUserHypedEvents(
+        req.user.id,
+        req.user.id
+      );
+      res.status(200).json({
+        success: true,
+        data: { events },
+      });
+    } catch (error) {
+      next(error);
+    }
+  };
+
+  getUserHypedEvents = async (
+    req: Request,
+    res: Response,
+    next: NextFunction
+  ): Promise<void> => {
+    try {
+      if (!req.user) {
+        next(ERRORS.UNAUTHORIZED);
+        return;
+      }
+
+      const { userId } = res.locals.validatedParams as UserIdParam;
+      const events = await this.eventService.getUserHypedEvents(
+        req.user.id,
+        userId
+      );
+      res.status(200).json({
+        success: true,
+        data: { events },
       });
     } catch (error) {
       next(error);

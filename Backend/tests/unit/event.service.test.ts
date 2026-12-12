@@ -17,6 +17,7 @@ describe('EventService (unit)', () => {
     name: 'Dev Summit',
     venue: 'Main Hall',
     category: 'conference',
+    description: null,
     eventStart: futureDate,
     googleMapsUrl: null,
     gstRate: 0,
@@ -35,6 +36,10 @@ describe('EventService (unit)', () => {
         updatedAt: fixedNow,
       },
     ],
+    hypeCount: 0,
+    bookedTickets: 0,
+    totalCapacity: 120,
+    bookingPercentage: 0,
     createdAt: fixedNow,
     updatedAt: fixedNow,
   };
@@ -49,6 +54,8 @@ describe('EventService (unit)', () => {
       update: jest.fn(),
       delete: jest.fn(),
       addSeats: jest.fn(),
+      hypeEvent: jest.fn(),
+      findHypedByUser: jest.fn(),
     };
 
     eventService = new EventService(mockEventRepository, () => fixedNow);

@@ -400,5 +400,74 @@ describe('Event validation schemas (unit)', () => {
         false
       );
     });
+
+    it('validates optional event description up to 500 characters on create and update', () => {
+      const maxText = 'X'.repeat(500);
+      const created = createEventSchema.safeParse({
+        eventCode: 'DESC-1',
+        name: 'Description Test',
+        venue: 'Hall A',
+        category: 'workshop',
+        eventStart: '2027-06-01T18:00:00.000Z',
+        ticketPrice: 100,
+        availableSeats: 50,
+        description: `  ${maxText}  `,
+      });
+      expect(created.success).toBe(true);
+      if (created.success) {
+        expect(created.data.description).toBe(maxText);
+      }
+
+      const tooLongCreate = createEventSchema.safeParse({
+        eventCode: 'DESC-2',
+        name: 'Too Long',
+        venue: 'Hall A',
+        category: 'workshop',
+        eventStart: '2027-06-01T18:00:00.000Z',
+        ticketPrice: 100,
+        availableSeats: 50,
+        description: 'Y'.repeat(501),
+      });
+      expect(tooLongCreate.success).toBe(false);
+
+      const clearedUpdate = updateEventSchema.safeParse({ description: '   ' });
+      expect(clearedUpdate.success).toBe(true);
+      if (clearedUpdate.success) {
+        expect(clearedUpdate.data.description).toBeNull();
+      }
+
+      const tooLongUpdate = updateEventSchema.safeParse({
+        description: 'Z'.repeat(501),
+      });
+      expect(tooLongUpdate.success).toBe(false);
+    });
+
+    it('validates sortBy and hypeInterval options on list and search queries', () => {
+      const listDefault = listEventsQuerySchema.safeParse({});
+      expect(listDefault.success).toBe(true);
+      if (listDefault.success) {
+        expect(listDefault.data.sortBy).toBe('date');
+        expect(listDefault.data.hypeInterval).toBeUndefined();
+      }
+
+      for (const hypeInterval of ['24h', '3d', '7d'] as const) {
+        const parsed = searchEventsQuerySchema.safeParse({
+          sortBy: 'most_hyped',
+          hypeInterval,
+        });
+        expect(parsed.success).toBe(true);
+        if (parsed.success) {
+          expect(parsed.data.sortBy).toBe('most_hyped');
+          expect(parsed.data.hypeInterval).toBe(hypeInterval);
+        }
+      }
+
+      expect(
+        listEventsQuerySchema.safeParse({ sortBy: 'random_sort' }).success
+      ).toBe(false);
+      expect(
+        searchEventsQuerySchema.safeParse({ hypeInterval: '30d' }).success
+      ).toBe(false);
+    });
   });
 });

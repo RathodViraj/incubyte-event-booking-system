@@ -2,6 +2,34 @@ import { CurrencyCode } from '../pricing/pricing.service';
 
 export const MIN_TICKET_CLASSES_PER_EVENT = 1;
 export const MAX_TICKET_CLASSES_PER_EVENT = 10;
+export const MAX_DESCRIPTION_LENGTH = 500;
+
+export type EventSortBy = 'date' | 'most_hyped';
+export type HypeInterval = '24h' | '3d' | '7d';
+
+const HYPE_INTERVAL_MS: Record<HypeInterval, number> = {
+  '24h': 24 * 60 * 60 * 1000,
+  '3d': 3 * 24 * 60 * 60 * 1000,
+  '7d': 7 * 24 * 60 * 60 * 1000,
+};
+
+export function getHypeIntervalCutoff(
+  interval: HypeInterval,
+  now: Date = new Date()
+): Date {
+  return new Date(now.getTime() - HYPE_INTERVAL_MS[interval]);
+}
+
+export function calculateBookingPercentage(
+  bookedTickets: number,
+  totalCapacity: number
+): number {
+  if (totalCapacity <= 0 || bookedTickets <= 0) {
+    return 0;
+  }
+  const percentage = (bookedTickets / totalCapacity) * 100;
+  return Math.round(percentage * 100) / 100;
+}
 
 export interface TicketClassEntity {
   id: string;
@@ -27,12 +55,26 @@ export interface UpdateTicketClassInput {
   availableSeats: number;
 }
 
+export interface EventHypeEntity {
+  id: string;
+  eventId: string;
+  userId: string;
+  createdAt: Date;
+}
+
+export interface HypeEventResult {
+  hype: EventHypeEntity;
+  hypeCount: number;
+  hasHyped: boolean;
+}
+
 export interface EventEntity {
   id: string;
   eventCode: string;
   name: string;
   venue: string;
   category: string;
+  description: string | null;
   eventStart: Date;
   googleMapsUrl: string | null;
   gstRate: number;
@@ -40,6 +82,12 @@ export interface EventEntity {
   ticketPrice: number;
   availableSeats: number;
   ticketClasses: TicketClassEntity[];
+  hypeCount: number;
+  intervalHypeCount?: number;
+  hasHyped?: boolean;
+  bookedTickets: number;
+  totalCapacity: number;
+  bookingPercentage: number;
   createdAt: Date;
   updatedAt: Date;
 }
@@ -49,6 +97,7 @@ export interface CreateEventData {
   name: string;
   venue: string;
   category: string;
+  description?: string | null;
   eventStart: Date;
   googleMapsUrl?: string | null;
   gstRate?: number;
@@ -62,6 +111,7 @@ export interface UpdateEventData {
   name?: string;
   venue?: string;
   category?: string;
+  description?: string | null;
   eventStart?: Date;
   googleMapsUrl?: string | null;
   gstRate?: number;
@@ -93,6 +143,12 @@ export interface PaginatedEventsResult {
   pagination: PaginationMeta;
 }
 
+export interface EventQueryOptions {
+  sortBy?: EventSortBy;
+  hypeInterval?: HypeInterval;
+  userId?: string;
+}
+
 export interface EventSearchFilters {
   name?: string;
   venue?: string;
@@ -101,4 +157,7 @@ export interface EventSearchFilters {
   endDate?: Date;
   minPrice?: number;
   maxPrice?: number;
+  sortBy?: EventSortBy;
+  hypeInterval?: HypeInterval;
+  userId?: string;
 }

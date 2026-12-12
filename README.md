@@ -172,6 +172,7 @@ Creates a new upcoming event.
     "name": "TypeScript Summit",
     "venue": "Grand Convention Hall",
     "category": "conference",
+    "description": "Two days of architectural deep dives and live demos.",
     "eventStart": "2027-05-15T18:00:00.000Z",
     "googleMapsUrl": "https://maps.google.com/?q=Grand+Convention+Hall",
     "gstRate": 18,
@@ -181,22 +182,36 @@ Creates a new upcoming event.
     ]
   }
   ```
-- **Validation**: Non-empty `eventCode` (max 50), `name` (max 200), `venue` (max 255), `category` (max 100); valid future ISO 8601 `eventStart`; optional valid Google Maps URL (`googleMapsUrl`, max 1000); `gstRate` between `0` and `100` (default `0`); `1`–`10` unique `ticketClasses` per event (or legacy `ticketPrice >= 0` + integer `availableSeats >= 0`, normalized to a `General` class). All monetary values use `INR`.
-- **Success (`201 Created`)**: `{ "success": true, "data": { "event": { ... "currency": "INR", "gstRate": 18, "googleMapsUrl": "...", "ticketClasses": [ ... ] } } }`.
+- **Validation**: Non-empty `eventCode` (max 50), `name` (max 200), `venue` (max 255), `category` (max 100); optional `description` (max 500 characters); valid future ISO 8601 `eventStart`; optional valid Google Maps URL (`googleMapsUrl`, max 1000); `gstRate` between `0` and `100` (default `0`); `1`–`10` unique `ticketClasses` per event (or legacy `ticketPrice >= 0` + integer `availableSeats >= 0`, normalized to a `General` class). All monetary values use `INR`.
+- **Success (`201 Created`)**: `{ "success": true, "data": { "event": { ... "description": "...", "currency": "INR", "gstRate": 18, "googleMapsUrl": "...", "hypeCount": 0, "bookedTickets": 0, "totalCapacity": 200, "bookingPercentage": 0, "ticketClasses": [ ... ] } } }`.
 - **Errors**: `401` (`20001`/`20002`/`20003`), `403` (`20007` `ADMIN_ONLY_ROUTE`), `400` (`40006` `INVALID_EVENT_DATE`), `409` (`40002` `EVENT_CODE_ALREADY_EXISTS`), `422` (`10008` `VALIDATION_ERROR`).
 
 ### `GET /api/events` (Authenticated)
 
-Lists upcoming events (`eventStart > now`), ordered chronologically by `eventStart` ascending. Sold-out upcoming events (`availableSeats === 0`) remain included.
+Lists upcoming events (`eventStart > now`), ordered chronologically by `eventStart` ascending by default, or ranked by most hyped when `sortBy=most_hyped`. Sold-out upcoming events (`availableSeats === 0`) remain included.
 
 - **Query Parameters**:
   - `page` — Page number (`>= 1`, default `1`)
   - `limit` — Page size (`1`–`50`, default `10`)
+  - `sortBy` — `'date'` (default) or `'most_hyped'`
+  - `hypeInterval` — Optional ranking window `'24h'`, `'3d'`, or `'7d'` (counts only hype records created within the window and includes `intervalHypeCount`)
 - **Success (`200 OK`)**: `{ "success": true, "data": { "events": [ ... ], "pagination": { "page": 1, "limit": 10, "totalItems": 12, "totalPages": 2, "hasNextPage": true, "hasPrevPage": false } } }`.
+
+### `GET /api/events/:id` (Authenticated)
+
+Returns single event details with `description`, `ticketClasses`, `hypeCount`, `hasHyped`, `bookedTickets`, `totalCapacity`, and `bookingPercentage` (`(bookedTickets / totalCapacity) * 100`).
+
+### `POST /api/events/:id/hype` (Authenticated)
+
+Records a hype reaction for an upcoming event once per user (`UNIQUE (event_id, user_id)` constraint in PostgreSQL). Past events are rejected with `400` (`40004` `EVENT_ALREADY_STARTED`); duplicate hypes are rejected with `409` (`40014` `EVENT_ALREADY_HYPED`).
+
+### `GET /api/events/hyped/me` & `GET /api/events/users/:userId/hyped` (Authenticated, Self Only)
+
+Lists events hyped by the authenticated user. Accessing another user's `:userId` is rejected with `403` (`20006` `FORBIDDEN`).
 
 ### `GET /api/events/search` (Authenticated)
 
-Searches upcoming events (`eventStart > now`) using optional query parameters and pagination:
+Searches upcoming events (`eventStart > now`) using optional query parameters, sorting, and pagination:
 
 - `name` — Partial, case-insensitive match on event name
 - `venue` — Partial, case-insensitive match on venue
@@ -205,6 +220,8 @@ Searches upcoming events (`eventStart > now`) using optional query parameters an
 - `endDate` — Inclusive upper date/datetime boundary (`YYYY-MM-DD` expands to `23:59:59.999Z`, or exact ISO 8601 datetime)
 - `minPrice` — Inclusive minimum ticket price (`>= 0`)
 - `maxPrice` — Inclusive maximum ticket price (`>= 0`)
+- `sortBy` — `'date'` (default) or `'most_hyped'`
+- `hypeInterval` — `'24h'`, `'3d'`, or `'7d'`
 - `page` — Page number (`>= 1`, default `1`)
 - `limit` — Page size (`1`–`50`, default `10`)
 - **Validation**: Rejects invalid dates/numbers, negative prices, invalid pagination parameters, `startDate > endDate`, or `minPrice > maxPrice` with `422` (`10008` `VALIDATION_ERROR`).

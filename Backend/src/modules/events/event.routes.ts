@@ -14,6 +14,7 @@ import {
   listEventsQuerySchema,
   searchEventsQuerySchema,
   updateEventSchema,
+  userIdParamSchema,
 } from './event.schema';
 import { EventService } from './event.service';
 import { EventImageController } from './eventImage.controller';
@@ -79,6 +80,26 @@ export function createEventRouter(
     '/search',
     validateRequest({ query: searchEventsQuerySchema }),
     eventController.searchEvents
+  );
+
+  router.get('/hyped/me', eventController.getMyHypedEvents);
+
+  router.get(
+    '/users/:userId/hyped',
+    validateRequest({ params: userIdParamSchema }),
+    eventController.getUserHypedEvents
+  );
+
+  router.get(
+    '/:id',
+    validateRequest({ params: eventIdParamSchema }),
+    eventController.getEventById
+  );
+
+  router.post(
+    '/:id/hype',
+    validateRequest({ params: eventIdParamSchema }),
+    eventController.hypeEvent
   );
 
   router.post(

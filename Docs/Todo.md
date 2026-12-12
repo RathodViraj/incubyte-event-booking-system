@@ -386,35 +386,35 @@ and the commit is pushed to the remote repository.
 
 ### Backend
 
-- [ ] Add an optional description field to events.
-- [ ] Enforce a maximum description length of 500 characters.
-- [ ] Validate description length during event creation and update.
-- [ ] Implement an API endpoint to hype an event.
-- [ ] Allow each authenticated user to hype a particular event only once.
-- [ ] Prevent duplicate hype submissions from the same user.
-- [ ] Store event hype records with user and event references.
-- [ ] Add appropriate database constraints to enforce one hype per user per event.
-- [ ] Return the total hype count in event details API responses.
-- [ ] Add support for sorting events by most hyped.
-- [ ] Support the following hype ranking intervals:
+- [x] Add an optional description field to events.
+- [x] Enforce a maximum description length of 500 characters.
+- [x] Validate description length during event creation and update.
+- [x] Implement an API endpoint to hype an event.
+- [x] Allow each authenticated user to hype a particular event only once.
+- [x] Prevent duplicate hype submissions from the same user.
+- [x] Store event hype records with user and event references.
+- [x] Add appropriate database constraints to enforce one hype per user per event.
+- [x] Return the total hype count in event details API responses.
+- [x] Add support for sorting events by most hyped.
+- [x] Support the following hype ranking intervals:
   - Last 24 hours.
   - Last 3 days.
   - Last 7 days.
-- [ ] Calculate hype rankings using hype records created within the selected interval.
-- [ ] Exclude hype records older than the selected interval from that ranking.
-- [ ] Ensure users cannot hype past events if that is not allowed by the event booking rules.
-- [ ] Calculate overall event booking percentage using all ticket classes combined.
-- [ ] Calculate total booked tickets across all ticket classes.
-- [ ] Calculate total ticket capacity across all ticket classes.
-- [ ] Use the formula: `(Total booked tickets / Total ticket capacity) * 100`.
-- [ ] Return the overall booking percentage in event details API responses.
-- [ ] Ensure the booking percentage is updated correctly after booking and cancellation.
-- [ ] Add tests for description validation and the 500-character limit.
-- [ ] Add tests for duplicate hype prevention.
-- [ ] Add tests for hype ranking across all three intervals.
-- [ ] Add tests for overall booking percentage across multiple ticket classes.
-- [ ] Add tests to verify booking percentage changes after booking and cancellation.
-- [ ] Run tests, review changes, commit and push the backend module.
+- [x] Calculate hype rankings using hype records created within the selected interval.
+- [x] Exclude hype records older than the selected interval from that ranking.
+- [x] Ensure users cannot hype past events if that is not allowed by the event booking rules.
+- [x] Calculate overall event booking percentage using all ticket classes combined.
+- [x] Calculate total booked tickets across all ticket classes.
+- [x] Calculate total ticket capacity across all ticket classes.
+- [x] Use the formula: `(Total booked tickets / Total ticket capacity) * 100`.
+- [x] Return the overall booking percentage in event details API responses.
+- [x] Ensure the booking percentage is updated correctly after booking and cancellation.
+- [x] Add tests for description validation and the 500-character limit.
+- [x] Add tests for duplicate hype prevention.
+- [x] Add tests for hype ranking across all three intervals.
+- [x] Add tests for overall booking percentage across multiple ticket classes.
+- [x] Add tests to verify booking percentage changes after booking and cancellation.
+- [x] Run tests, review changes, commit and push the backend module.
 
 ### Frontend
 

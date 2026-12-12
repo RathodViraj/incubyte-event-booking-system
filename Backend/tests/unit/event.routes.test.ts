@@ -22,6 +22,7 @@ describe('Event routes, auth/admin protection, validation & error responses (uni
     name: 'Rock Night',
     venue: 'City Arena',
     category: 'concert',
+    description: null,
     eventStart: futureDate,
     googleMapsUrl: 'https://maps.google.com/?q=City+Arena',
     gstRate: 18,
@@ -40,6 +41,10 @@ describe('Event routes, auth/admin protection, validation & error responses (uni
         updatedAt: new Date('2026-12-11T00:00:00.000Z'),
       },
     ],
+    hypeCount: 0,
+    bookedTickets: 0,
+    totalCapacity: 100,
+    bookingPercentage: 0,
     createdAt: new Date('2026-12-11T00:00:00.000Z'),
     updatedAt: new Date('2026-12-11T00:00:00.000Z'),
   };
@@ -74,6 +79,8 @@ describe('Event routes, auth/admin protection, validation & error responses (uni
       update: jest.fn(),
       delete: jest.fn(),
       addSeats: jest.fn(),
+      hypeEvent: jest.fn(),
+      findHypedByUser: jest.fn(),
     };
   });
 

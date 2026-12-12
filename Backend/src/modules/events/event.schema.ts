@@ -2,6 +2,7 @@ import { z } from 'zod';
 import {
   DEFAULT_EVENTS_LIMIT,
   DEFAULT_EVENTS_PAGE,
+  MAX_DESCRIPTION_LENGTH,
   MAX_EVENTS_LIMIT,
   MAX_TICKET_CLASSES_PER_EVENT,
   MIN_TICKET_CLASSES_PER_EVENT,
@@ -183,6 +184,30 @@ const optionalGoogleMapsUrlField = z
     return trimmed;
   });
 
+const optionalDescriptionField = z
+  .union([z.string('Description must be a string'), z.null()])
+  .optional()
+  .transform((value, ctx) => {
+    if (value === undefined) {
+      return undefined;
+    }
+    if (value === null) {
+      return null;
+    }
+    const trimmed = value.trim();
+    if (trimmed.length === 0) {
+      return null;
+    }
+    if (trimmed.length > MAX_DESCRIPTION_LENGTH) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        message: `Description must be at most ${MAX_DESCRIPTION_LENGTH} characters`,
+      });
+      return z.NEVER;
+    }
+    return trimmed;
+  });
+
 const createTicketClassItemSchema = z.object({
   name: requiredTextField('Ticket class name', 100),
   price: ticketPriceField,
@@ -266,6 +291,10 @@ export const eventIdParamSchema = z.object({
   id: z.string('Event ID is required').uuid('Invalid event ID'),
 });
 
+export const userIdParamSchema = z.object({
+  userId: z.string('User ID is required').uuid('Invalid user ID'),
+});
+
 export const eventImageIdParamSchema = z.object({
   id: z.string('Event ID is required').uuid('Invalid event ID'),
   imageId: z.string('Image ID is required').uuid('Invalid image ID'),
@@ -277,6 +306,7 @@ export const createEventSchema = z
     name: nameField,
     venue: venueField,
     category: categoryField,
+    description: optionalDescriptionField,
     eventStart: eventStartField,
     googleMapsUrl: optionalGoogleMapsUrlField,
     gstRate: gstRateField.optional(),
@@ -307,6 +337,7 @@ export const createEventSchema = z
         name: data.name,
         venue: data.venue,
         category: data.category,
+        description: data.description ?? null,
         eventStart: data.eventStart,
         googleMapsUrl: data.googleMapsUrl ?? null,
         gstRate: data.gstRate ?? 0,
@@ -331,6 +362,7 @@ export const createEventSchema = z
       name: data.name,
       venue: data.venue,
       category: data.category,
+      description: data.description ?? null,
       eventStart: data.eventStart,
       googleMapsUrl: data.googleMapsUrl ?? null,
       gstRate: data.gstRate ?? 0,
@@ -352,6 +384,7 @@ export const updateEventSchema = z
     name: nameField.optional(),
     venue: venueField.optional(),
     category: categoryField.optional(),
+    description: optionalDescriptionField,
     eventStart: eventStartField.optional(),
     googleMapsUrl: optionalGoogleMapsUrlField,
     gstRate: gstRateField.optional(),
@@ -438,6 +471,8 @@ const paginationQueryShape = {
     1,
     MAX_EVENTS_LIMIT
   ),
+  sortBy: z.enum(['date', 'most_hyped']).default('date'),
+  hypeInterval: z.enum(['24h', '3d', '7d']).optional(),
 };
 
 export const listEventsQuerySchema = z.object(paginationQueryShape);
@@ -480,6 +515,7 @@ export const searchEventsQuerySchema = z
   });
 
 export type EventIdParam = z.infer<typeof eventIdParamSchema>;
+export type UserIdParam = z.infer<typeof userIdParamSchema>;
 export type EventImageIdParam = z.infer<typeof eventImageIdParamSchema>;
 export type CreateEventInput = z.infer<typeof createEventSchema>;
 export type UpdateEventInput = z.infer<typeof updateEventSchema>;

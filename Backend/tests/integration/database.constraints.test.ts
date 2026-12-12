@@ -434,4 +434,51 @@ describe('Database schema models and PostgreSQL constraints', () => {
       );
     });
   });
+
+  describe('Event description and EventHype constraints (Module 14)', () => {
+    it('enforces max 500-character limit on event description', async () => {
+      const validEvent = await createTestEvent();
+      const updatedValid = await prisma.event.update({
+        where: { id: validEvent.id },
+        data: { description: 'A'.repeat(500) },
+      });
+      expect(updatedValid.description).toHaveLength(500);
+
+      await expectConstraintViolation(
+        prisma.$executeRaw`
+          UPDATE events SET description = ${'B'.repeat(501)} WHERE id = ${validEvent.id}::uuid
+        `,
+        /22001|23514|events_description_length_check|value too long/
+      );
+    });
+
+    it('enforces one hype per user per event and cascades when unbooked event is deleted', async () => {
+      const userA = await createTestUser();
+      const userB = await createTestUser();
+      const event = await createTestEvent();
+
+      const hypeA = await prisma.eventHype.create({
+        data: { eventId: event.id, userId: userA.id },
+      });
+      const hypeB = await prisma.eventHype.create({
+        data: { eventId: event.id, userId: userB.id },
+      });
+      expect(hypeA.id).not.toBe(hypeB.id);
+
+      await expectConstraintViolation(
+        prisma.eventHype.create({
+          data: { eventId: event.id, userId: userA.id },
+        }),
+        /P2002|23505|event_hypes_unique_user_event/
+      );
+
+      await prisma.event.delete({ where: { id: event.id } });
+      createdEventIds.splice(createdEventIds.indexOf(event.id), 1);
+
+      const remaining = await prisma.eventHype.findMany({
+        where: { eventId: event.id },
+      });
+      expect(remaining).toHaveLength(0);
+    });
+  });
 });

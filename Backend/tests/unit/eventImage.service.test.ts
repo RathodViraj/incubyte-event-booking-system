@@ -31,6 +31,7 @@ describe('EventImageService (unit)', () => {
     name: 'Tech Conf',
     venue: 'Hall A',
     category: 'conference',
+    description: null,
     eventStart: new Date('2027-06-15T18:00:00.000Z'),
     googleMapsUrl: null,
     gstRate: 18,
@@ -38,6 +39,10 @@ describe('EventImageService (unit)', () => {
     ticketPrice: 500,
     availableSeats: 100,
     ticketClasses: [],
+    hypeCount: 0,
+    bookedTickets: 0,
+    totalCapacity: 100,
+    bookingPercentage: 0,
     createdAt: now,
     updatedAt: now,
   };
@@ -69,6 +74,8 @@ describe('EventImageService (unit)', () => {
       update: jest.fn(),
       delete: jest.fn(),
       addSeats: jest.fn(),
+      hypeEvent: jest.fn(),
+      findHypedByUser: jest.fn(),
     };
 
     mockImageRepo = {
