@@ -140,3 +140,15 @@ jobs:
           tags: |
             ${{ secrets.DOCKERHUB_USERNAME }}/event-booking-backend:latest
             ${{ secrets.DOCKERHUB_USERNAME }}/event-booking-backend:${{ github.sha }}
+
+      - name: Deploy on Render
+        env: 
+          RENDER_DEPLOY_HOOK: ${{ secrets.RENDER_DEPLOY_HOOK }}
+          DOCKERHUB_USERNAME: ${{ secrets.DOCKERHUB_USERNAME }}
+        run: |
+          echo "Triggering deployment on Render..."
+          IMAGE_URL="${{ secrets.DOCKERHUB_USERNAME }}/event-booking-backend:latest"
+
+          curl --fail --silent --show-error --get \
+            --data-urlencode "imageUrl=${IMAGE_URL}" \
+            "${RENDER_DEPLOY_HOOK}"
