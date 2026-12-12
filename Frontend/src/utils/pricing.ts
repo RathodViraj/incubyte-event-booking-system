@@ -48,3 +48,20 @@ export function calculateInrPricing(
     totalPrice: totalPaise / 100,
   };
 }
+
+/**
+ * Resolves the lowest price among still-available ticket classes, falling back
+ * to the lowest defined class price or the event base ticket price.
+ */
+export function getLowestAvailableTicketPrice(event: {
+  ticketPrice: number;
+  ticketClasses?: Array<{ price: number; availableSeats: number }>;
+}): number {
+  const classes = event.ticketClasses ?? [];
+  if (classes.length === 0) {
+    return event.ticketPrice;
+  }
+  const availableClasses = classes.filter((tc) => tc.availableSeats > 0);
+  const pool = availableClasses.length > 0 ? availableClasses : classes;
+  return Math.min(...pool.map((tc) => tc.price));
+}

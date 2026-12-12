@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { formatCurrency } from './formatters';
-import { calculateInrPricing } from './pricing';
+import { calculateInrPricing, getLowestAvailableTicketPrice } from './pricing';
 
 describe('INR currency formatting & GST pricing calculation', () => {
   it('formats monetary values in INR with ₹ symbol', () => {
@@ -33,5 +33,30 @@ describe('INR currency formatting & GST pricing calculation', () => {
       gstAmount: 5.03,
       totalPrice: 105.53,
     });
+  });
+
+  it('picks lowest available ticket class price and falls back when sold out or flat priced', () => {
+    expect(
+      getLowestAvailableTicketPrice({
+        ticketPrice: 99,
+        ticketClasses: [
+          { price: 99, availableSeats: 0 },
+          { price: 249, availableSeats: 5 },
+          { price: 499, availableSeats: 2 },
+        ],
+      })
+    ).toBe(249);
+
+    expect(
+      getLowestAvailableTicketPrice({
+        ticketPrice: 150,
+        ticketClasses: [
+          { price: 150, availableSeats: 0 },
+          { price: 300, availableSeats: 0 },
+        ],
+      })
+    ).toBe(150);
+
+    expect(getLowestAvailableTicketPrice({ ticketPrice: 75 })).toBe(75);
   });
 });

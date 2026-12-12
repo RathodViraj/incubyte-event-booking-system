@@ -213,6 +213,10 @@ describe('EventsPage', () => {
     renderEventsPage();
     await screen.findByRole('heading', { name: /sonic architecture live/i });
 
+    expect(screen.queryByLabelText(/event name/i)).not.toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: /filters/i }));
+
     await user.type(screen.getByLabelText(/event name/i), 'Jazz');
     await user.type(screen.getByLabelText(/^venue$/i), 'Blue Note');
     await user.type(screen.getByLabelText(/^category$/i), 'music');
@@ -261,6 +265,7 @@ describe('EventsPage', () => {
     renderEventsPage();
     await screen.findByRole('heading', { name: /sonic architecture live/i });
 
+    await user.click(screen.getByRole('button', { name: /filters/i }));
     await user.type(screen.getByLabelText(/min price/i), '200');
     await user.type(screen.getByLabelText(/max price/i), '50');
     await user.click(screen.getByRole('button', { name: /apply filters/i }));
@@ -354,6 +359,7 @@ describe('EventsPage', () => {
     renderEventsPage();
     await screen.findByRole('heading', { name: /sonic architecture live/i });
 
+    await user.click(screen.getByRole('button', { name: /filters/i }));
     await user.type(screen.getByLabelText(/event name/i), 'Jazz');
     await user.click(screen.getByRole('button', { name: /apply filters/i }));
 
@@ -414,7 +420,7 @@ describe('EventsPage', () => {
     );
 
     expect(await screen.findByText(/booking confirmed/i)).toBeInTheDocument();
-    expect(screen.getByText(/22 seats left/i)).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /^done$/i })).toBeInTheDocument();
   });
 
   it('hides Reserve Pass booking actions when signed in as an admin user', async () => {
@@ -472,7 +478,13 @@ describe('EventsPage', () => {
     renderEventsPage();
     await screen.findByRole('heading', { name: /sonic architecture live/i });
 
+    expect(
+      screen.queryByRole('button', { name: /most hyped/i })
+    ).not.toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: /filters/i }));
     await user.click(screen.getByRole('button', { name: /most hyped/i }));
+    await user.click(screen.getByRole('button', { name: /apply filters/i }));
 
     await waitFor(() => {
       expect(listSpy).toHaveBeenLastCalledWith(
@@ -483,7 +495,9 @@ describe('EventsPage', () => {
       );
     });
 
+    await user.click(screen.getByRole('button', { name: /filters/i }));
     await user.click(screen.getByRole('button', { name: /last 24 hours/i }));
+    await user.click(screen.getByRole('button', { name: /apply filters/i }));
     await waitFor(() => {
       expect(listSpy).toHaveBeenLastCalledWith(
         expect.objectContaining({
@@ -493,7 +507,9 @@ describe('EventsPage', () => {
       );
     });
 
+    await user.click(screen.getByRole('button', { name: /filters/i }));
     await user.click(screen.getByRole('button', { name: /last 3 days/i }));
+    await user.click(screen.getByRole('button', { name: /apply filters/i }));
     await waitFor(() => {
       expect(listSpy).toHaveBeenLastCalledWith(
         expect.objectContaining({
@@ -620,11 +636,39 @@ describe('EventsPage', () => {
     expect(await screen.findByText(/booking confirmed/i)).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: /^done$/i }));
 
-    expect(
-      await screen.findByText(/half the tickets are already booked!/i)
-    ).toBeInTheDocument();
     expect(screen.getByRole('button', { name: /reserve pass/i })).toHaveClass(
       'bg-amber-500'
     );
+    expect(screen.queryByText(/50%/i)).not.toBeInTheDocument();
+  });
+
+  it('opens Event Details modal showing full metadata without event ID or fill percentage', async () => {
+    const user = userEvent.setup();
+    seedSession();
+    vi.spyOn(eventsApi, 'listUpcoming').mockResolvedValue(
+      makePageResponse([
+        {
+          ...sampleEvents[0],
+          description: 'Quadraphonic synthesis showcase.',
+          bookingPercentage: 65,
+        },
+      ])
+    );
+
+    renderEventsPage();
+    await screen.findByRole('heading', { name: /sonic architecture live/i });
+
+    await user.click(screen.getByRole('button', { name: /event details/i }));
+
+    const dialog = screen.getByRole('dialog', {
+      name: /sonic architecture live/i,
+    });
+    expect(dialog).toBeInTheDocument();
+    expect(
+      screen.getByText(/quadraphonic synthesis showcase\./i)
+    ).toBeInTheDocument();
+    expect(screen.getByText('EVT-101')).toBeInTheDocument();
+    expect(screen.queryByText('evt-1')).not.toBeInTheDocument();
+    expect(screen.queryByText(/65%/i)).not.toBeInTheDocument();
   });
 });

@@ -3,15 +3,15 @@ import { Link } from 'react-router-dom';
 import { ApiClientError } from '../api/client';
 import { DEFAULT_EVENTS_LIMIT, eventsApi } from '../api/eventsApi';
 import { Button } from '../components/Button';
+import { FilterIcon } from '../components/Icons';
 import { useAuth } from '../features/auth/AuthContext';
 import { BookingCheckoutModal } from '../features/bookings/components/BookingCheckoutModal';
-import { EventFilterBar } from '../features/events/components/EventFilterBar';
+import { EventDetailsModal } from '../features/events/components/EventDetailsModal';
+import { EventFilterModal } from '../features/events/components/EventFilterModal';
 import { EventTicketCard } from '../features/events/components/EventTicketCard';
 import {
   EMPTY_EVENT_FILTERS,
   hasActiveEventFilters,
-  validateEventFilters,
-  type EventFilterErrors,
 } from '../features/events/filterValidation';
 import type {
   Booking,
@@ -23,12 +23,6 @@ import type {
 } from '../types/api';
 
 type EventsViewMode = 'upcoming' | 'hyped';
-
-const HYPE_INTERVAL_OPTIONS: Array<{ id: HypeInterval; label: string }> = [
-  { id: '24h', label: 'Last 24 Hours' },
-  { id: '3d', label: 'Last 3 Days' },
-  { id: '7d', label: 'Last 7 Days' },
-];
 
 function mergeUniqueEvents(
   existing: EventItem[],
@@ -54,13 +48,11 @@ export function EventsPage() {
 
   const [events, setEvents] = useState<EventItem[]>([]);
   const [pagination, setPagination] = useState<PaginationMeta | null>(null);
-  const [filters, setFilters] =
-    useState<EventSearchFilters>(EMPTY_EVENT_FILTERS);
   const [appliedFilters, setAppliedFilters] =
     useState<EventSearchFilters>(EMPTY_EVENT_FILTERS);
-  const [filterErrors, setFilterErrors] = useState<EventFilterErrors>({});
   const [sortBy, setSortBy] = useState<EventSortBy>('date');
   const [hypeInterval, setHypeInterval] = useState<HypeInterval>('7d');
+  const [isFilterModalOpen, setIsFilterModalOpen] = useState(false);
   const [viewMode, setViewMode] = useState<EventsViewMode>('upcoming');
   const [hypedEvents, setHypedEvents] = useState<EventItem[]>([]);
   const [isLoadingHyped, setIsLoadingHyped] = useState(false);
@@ -72,6 +64,7 @@ export function EventsPage() {
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [loadMoreError, setLoadMoreError] = useState<string | null>(null);
   const [bookingEvent, setBookingEvent] = useState<EventItem | null>(null);
+  const [detailsEventId, setDetailsEventId] = useState<string | null>(null);
 
   const abortControllerRef = useRef<AbortController | null>(null);
   const sentinelRef = useRef<HTMLDivElement | null>(null);
@@ -236,6 +229,8 @@ export function EventsPage() {
   useEffect(() => {
     if (
       !isAuthenticated ||
+      isLoading ||
+      viewMode !== 'upcoming' ||
       !pagination?.hasNextPage ||
       loadMoreError !== null
     ) {
@@ -276,7 +271,14 @@ export function EventsPage() {
       observer?.disconnect();
       window.removeEventListener('scroll', handleScroll);
     };
-  }, [isAuthenticated, pagination?.hasNextPage, loadMoreError, loadNextPage]);
+  }, [
+    isAuthenticated,
+    isLoading,
+    viewMode,
+    pagination?.hasNextPage,
+    loadMoreError,
+    loadNextPage,
+  ]);
 
   const categories = useMemo(() => {
     const unique = new Set<string>();
@@ -294,56 +296,34 @@ export function EventsPage() {
     [events]
   );
 
-  const handleFilterSubmit = () => {
-    const validation = validateEventFilters(filters);
-    setFilterErrors(validation);
-    if (Object.keys(validation).length > 0) {
-      return;
-    }
-    void fetchPage(filters, 1, 'replace');
+  const detailsEvent = useMemo(
+    () =>
+      detailsEventId
+        ? (events.find((item) => item.id === detailsEventId) ??
+          hypedEvents.find((item) => item.id === detailsEventId) ??
+          null)
+        : null,
+    [detailsEventId, events, hypedEvents]
+  );
+
+  const handleApplyFiltersAndSort = (
+    nextFilters: EventSearchFilters,
+    nextSortBy: EventSortBy,
+    nextHypeInterval: HypeInterval
+  ) => {
+    setSortBy(nextSortBy);
+    setHypeInterval(nextHypeInterval);
+    setViewMode('upcoming');
+    setIsFilterModalOpen(false);
+    void fetchPage(nextFilters, 1, 'replace', nextSortBy, nextHypeInterval);
   };
 
   const handleClearFilters = () => {
-    setFilters(EMPTY_EVENT_FILTERS);
-    setFilterErrors({});
-    void fetchPage(EMPTY_EVENT_FILTERS, 1, 'replace');
-  };
-
-  const handleQuickCategory = (category: string) => {
-    const isSame =
-      filters.category.trim().toLowerCase() === category.toLowerCase();
-    const nextFilters: EventSearchFilters = {
-      ...filters,
-      category: isSame ? '' : category,
-    };
-    setFilters(nextFilters);
-    setFilterErrors({});
-    void fetchPage(nextFilters, 1, 'replace');
-  };
-
-  const handleSelectSort = (nextSortBy: EventSortBy) => {
-    setSortBy(nextSortBy);
+    setSortBy('date');
+    setHypeInterval('7d');
     setViewMode('upcoming');
-    void fetchPage(
-      appliedFiltersRef.current,
-      1,
-      'replace',
-      nextSortBy,
-      hypeInterval
-    );
-  };
-
-  const handleSelectInterval = (nextInterval: HypeInterval) => {
-    setHypeInterval(nextInterval);
-    setSortBy('most_hyped');
-    setViewMode('upcoming');
-    void fetchPage(
-      appliedFiltersRef.current,
-      1,
-      'replace',
-      'most_hyped',
-      nextInterval
-    );
+    setIsFilterModalOpen(false);
+    void fetchPage(EMPTY_EVENT_FILTERS, 1, 'replace', 'date', '7d');
   };
 
   const loadMyHypedEvents = async () => {
@@ -437,6 +417,9 @@ export function EventsPage() {
   }
 
   const filtersApplied = hasActiveEventFilters(appliedFilters);
+  const activeFilterCount =
+    Object.values(appliedFilters).filter((value) => value.trim().length > 0)
+      .length + (sortBy === 'most_hyped' ? 1 : 0);
   const totalShows = pagination?.totalItems ?? events.length;
 
   return (
@@ -477,24 +460,7 @@ export function EventsPage() {
         </div>
       </div>
 
-      {/* Filter Bar */}
-      <EventFilterBar
-        filters={filters}
-        errors={filterErrors}
-        categories={categories}
-        isLoading={isLoading}
-        onChange={(next) => {
-          setFilters(next);
-          if (filterErrors.dateRange || filterErrors.priceRange) {
-            setFilterErrors({});
-          }
-        }}
-        onSubmit={handleFilterSubmit}
-        onClear={handleClearFilters}
-        onQuickCategory={handleQuickCategory}
-      />
-
-      {/* Hype Sort, Intervals & Personal Hyped Ledger Bar */}
+      {/* Ledger Mode Switcher & Filter Modal Trigger */}
       <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[var(--border-hairline)] bg-[var(--surface-elevated)] px-4 py-3">
         <div className="flex flex-wrap items-center gap-2">
           <button
@@ -525,55 +491,37 @@ export function EventsPage() {
           )}
         </div>
 
-        {viewMode === 'upcoming' && (
-          <div className="flex flex-wrap items-center gap-2">
-            <span className="font-mono text-[10px] uppercase tracking-[0.16em] text-[var(--ink-subtle)]">
-              Sort:
+        <button
+          type="button"
+          onClick={() => setIsFilterModalOpen(true)}
+          className={`inline-flex items-center gap-2 rounded-xl border px-3.5 py-2 font-mono text-xs font-semibold uppercase tracking-wider transition-colors cursor-pointer ${
+            activeFilterCount > 0
+              ? 'border-[var(--accent)] bg-[var(--accent-soft)] text-[var(--accent)]'
+              : 'border-[var(--border-strong)] bg-[var(--surface-canvas)] text-[var(--ink-primary)] hover:border-[var(--accent)] hover:text-[var(--accent)]'
+          }`}
+        >
+          <FilterIcon className="h-4 w-4" />
+          <span>Filters</span>
+          {activeFilterCount > 0 && (
+            <span className="inline-flex h-5 min-w-5 items-center justify-center rounded-full bg-[var(--accent)] px-1.5 font-mono text-[10px] font-bold text-white">
+              {activeFilterCount}
             </span>
-            <button
-              type="button"
-              onClick={() => handleSelectSort('date')}
-              className={`rounded-lg border px-3 py-1 font-mono text-xs transition-colors cursor-pointer ${
-                sortBy === 'date'
-                  ? 'border-[var(--accent)] bg-[var(--accent-soft)] text-[var(--accent)] font-semibold'
-                  : 'border-[var(--border-hairline)] text-[var(--ink-muted)] hover:text-[var(--ink-primary)]'
-              }`}
-            >
-              Upcoming Date
-            </button>
-            <button
-              type="button"
-              onClick={() => handleSelectSort('most_hyped')}
-              className={`rounded-lg border px-3 py-1 font-mono text-xs transition-colors cursor-pointer ${
-                sortBy === 'most_hyped'
-                  ? 'border-[var(--accent)] bg-[var(--accent-soft)] text-[var(--accent)] font-semibold'
-                  : 'border-[var(--border-hairline)] text-[var(--ink-muted)] hover:text-[var(--ink-primary)]'
-              }`}
-            >
-              Most Hyped
-            </button>
-
-            {sortBy === 'most_hyped' && (
-              <div className="flex flex-wrap items-center gap-1.5 border-l border-[var(--border-hairline)] pl-2.5">
-                {HYPE_INTERVAL_OPTIONS.map((opt) => (
-                  <button
-                    key={opt.id}
-                    type="button"
-                    onClick={() => handleSelectInterval(opt.id)}
-                    className={`rounded-full px-2.5 py-1 font-mono text-[11px] transition-colors cursor-pointer ${
-                      hypeInterval === opt.id
-                        ? 'bg-[var(--ink-primary)] text-[var(--surface-elevated)] font-semibold'
-                        : 'border border-[var(--border-hairline)] text-[var(--ink-muted)] hover:text-[var(--ink-primary)]'
-                    }`}
-                  >
-                    {opt.label}
-                  </button>
-                ))}
-              </div>
-            )}
-          </div>
-        )}
+          )}
+        </button>
       </div>
+
+      {isFilterModalOpen && (
+        <EventFilterModal
+          initialFilters={appliedFilters}
+          initialSortBy={sortBy}
+          initialHypeInterval={hypeInterval}
+          categories={categories}
+          isLoading={isLoading}
+          onApply={handleApplyFiltersAndSort}
+          onClear={handleClearFilters}
+          onClose={() => setIsFilterModalOpen(false)}
+        />
+      )}
 
       {hypeFeedback && (
         <div
@@ -582,6 +530,22 @@ export function EventsPage() {
         >
           {hypeFeedback}
         </div>
+      )}
+
+      {detailsEvent && (
+        <EventDetailsModal
+          event={detailsEvent}
+          isAdmin={isAdmin}
+          isHyping={hypingEventId === detailsEvent.id}
+          onHype={isAdmin ? undefined : handleHypeEvent}
+          onSelectBook={(item) => {
+            if (!isAdmin) {
+              setDetailsEventId(null);
+              setBookingEvent(item);
+            }
+          }}
+          onClose={() => setDetailsEventId(null)}
+        />
       )}
 
       {!isAdmin && bookingEvent && (
@@ -681,6 +645,7 @@ export function EventsPage() {
                 isAdmin={isAdmin}
                 isHyping={hypingEventId === eventItem.id}
                 onHype={isAdmin ? undefined : handleHypeEvent}
+                onViewDetails={(item) => setDetailsEventId(item.id)}
                 onSelectBook={(item) => {
                   if (!isAdmin) {
                     setBookingEvent(item);
@@ -755,6 +720,7 @@ export function EventsPage() {
                 isAdmin={isAdmin}
                 isHyping={hypingEventId === eventItem.id}
                 onHype={isAdmin ? undefined : handleHypeEvent}
+                onViewDetails={(item) => setDetailsEventId(item.id)}
                 onSelectBook={(item) => {
                   if (!isAdmin) {
                     setBookingEvent(item);

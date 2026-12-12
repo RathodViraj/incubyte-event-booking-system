@@ -1,18 +1,32 @@
 import type { FormEvent } from 'react';
 import { Button } from '../../../components/Button';
 import { SearchIcon } from '../../../components/Icons';
-import type { EventSearchFilters } from '../../../types/api';
+import type {
+  EventSearchFilters,
+  EventSortBy,
+  HypeInterval,
+} from '../../../types/api';
 import {
   hasActiveEventFilters,
   type EventFilterErrors,
 } from '../filterValidation';
 
+const HYPE_INTERVAL_OPTIONS: Array<{ id: HypeInterval; label: string }> = [
+  { id: '24h', label: 'Last 24 Hours' },
+  { id: '3d', label: 'Last 3 Days' },
+  { id: '7d', label: 'Last 7 Days' },
+];
+
 interface EventFilterBarProps {
   filters: EventSearchFilters;
   errors: EventFilterErrors;
   categories: string[];
+  sortBy: EventSortBy;
+  hypeInterval: HypeInterval;
   isLoading: boolean;
   onChange: (next: EventSearchFilters) => void;
+  onSortChange: (nextSortBy: EventSortBy) => void;
+  onHypeIntervalChange: (nextInterval: HypeInterval) => void;
   onSubmit: () => void;
   onClear: () => void;
   onQuickCategory: (category: string) => void;
@@ -22,13 +36,17 @@ export function EventFilterBar({
   filters,
   errors,
   categories,
+  sortBy,
+  hypeInterval,
   isLoading,
   onChange,
+  onSortChange,
+  onHypeIntervalChange,
   onSubmit,
   onClear,
   onQuickCategory,
 }: EventFilterBarProps) {
-  const hasFilters = hasActiveEventFilters(filters);
+  const hasFilters = hasActiveEventFilters(filters) || sortBy !== 'date';
 
   const updateField = (field: keyof EventSearchFilters, value: string) => {
     onChange({ ...filters, [field]: value });
@@ -40,11 +58,8 @@ export function EventFilterBar({
   };
 
   return (
-    <form
-      onSubmit={handleSubmit}
-      className="rounded-2xl border border-[var(--border-hairline)] bg-[var(--surface-elevated)] p-5 sm:p-6 shadow-xs"
-    >
-      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+    <form onSubmit={handleSubmit} className="space-y-4">
+      <div className="grid gap-4 sm:grid-cols-2">
         <div>
           <label
             htmlFor="filter-name"
@@ -137,9 +152,7 @@ export function EventFilterBar({
             />
           </div>
         </div>
-      </div>
 
-      <div className="mt-4 grid gap-4 sm:grid-cols-2 lg:grid-cols-4 items-end">
         <div>
           <label
             htmlFor="filter-start-date"
@@ -171,34 +184,62 @@ export function EventFilterBar({
             className="mt-1.5 w-full rounded-xl border border-[var(--border-strong)] bg-[var(--surface-canvas)] px-3 py-2.5 text-sm text-[var(--ink-primary)] focus:border-[var(--accent)] focus:outline-none focus:ring-2 focus:ring-[var(--accent)]/20"
           />
         </div>
+      </div>
 
-        <div className="sm:col-span-2 flex flex-wrap items-center justify-end gap-2.5">
-          {hasFilters && (
-            <Button
-              type="button"
-              variant="secondary"
-              onClick={onClear}
-              className="px-4 py-2.5 text-xs"
-            >
-              Clear
-            </Button>
-          )}
-          <Button
-            type="submit"
-            isLoading={isLoading}
-            loadingLabel="Filtering..."
-            showArrow
-            className="px-5 py-2.5 text-xs"
+      {/* Hype Sort & Interval section inside Filter Modal */}
+      <div className="pt-4 border-t border-[var(--border-hairline)] space-y-2.5">
+        <span className="block font-mono text-[10px] font-semibold uppercase tracking-[0.16em] text-[var(--ink-muted)]">
+          Sort Order &amp; Hype Window
+        </span>
+        <div className="flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            onClick={() => onSortChange('date')}
+            className={`rounded-lg border px-3 py-1.5 font-mono text-xs transition-colors cursor-pointer ${
+              sortBy === 'date'
+                ? 'border-[var(--accent)] bg-[var(--accent-soft)] text-[var(--accent)] font-semibold'
+                : 'border-[var(--border-hairline)] bg-[var(--surface-canvas)] text-[var(--ink-muted)] hover:text-[var(--ink-primary)]'
+            }`}
           >
-            Apply Filters
-          </Button>
+            Upcoming Date
+          </button>
+          <button
+            type="button"
+            onClick={() => onSortChange('most_hyped')}
+            className={`rounded-lg border px-3 py-1.5 font-mono text-xs transition-colors cursor-pointer ${
+              sortBy === 'most_hyped'
+                ? 'border-[var(--accent)] bg-[var(--accent-soft)] text-[var(--accent)] font-semibold'
+                : 'border-[var(--border-hairline)] bg-[var(--surface-canvas)] text-[var(--ink-muted)] hover:text-[var(--ink-primary)]'
+            }`}
+          >
+            Most Hyped
+          </button>
+
+          {sortBy === 'most_hyped' && (
+            <div className="flex flex-wrap items-center gap-1.5 sm:border-l sm:border-[var(--border-hairline)] sm:pl-2.5">
+              {HYPE_INTERVAL_OPTIONS.map((opt) => (
+                <button
+                  key={opt.id}
+                  type="button"
+                  onClick={() => onHypeIntervalChange(opt.id)}
+                  className={`rounded-full px-2.5 py-1 font-mono text-[11px] transition-colors cursor-pointer ${
+                    hypeInterval === opt.id
+                      ? 'bg-[var(--ink-primary)] text-[var(--surface-elevated)] font-semibold'
+                      : 'border border-[var(--border-hairline)] bg-[var(--surface-canvas)] text-[var(--ink-muted)] hover:text-[var(--ink-primary)]'
+                  }`}
+                >
+                  {opt.label}
+                </button>
+              ))}
+            </div>
+          )}
         </div>
       </div>
 
       {(errors.dateRange || errors.priceRange) && (
         <div
           role="alert"
-          className="mt-4 rounded-xl border border-rose-500/35 bg-rose-500/10 px-4 py-2.5 text-xs font-medium text-rose-700 dark:text-rose-300 space-y-1"
+          className="rounded-xl border border-rose-500/35 bg-rose-500/10 px-4 py-2.5 text-xs font-medium text-rose-700 dark:text-rose-300 space-y-1"
         >
           {errors.priceRange && <p>{errors.priceRange}</p>}
           {errors.dateRange && <p>{errors.dateRange}</p>}
@@ -206,7 +247,7 @@ export function EventFilterBar({
       )}
 
       {categories.length > 0 && (
-        <div className="mt-4 pt-4 border-t border-[var(--border-hairline)] flex flex-wrap items-center gap-2">
+        <div className="pt-4 border-t border-[var(--border-hairline)] flex flex-wrap items-center gap-2">
           <span className="font-mono text-[10px] uppercase tracking-[0.16em] text-[var(--ink-subtle)] mr-1">
             Quick Categories:
           </span>
@@ -230,6 +271,28 @@ export function EventFilterBar({
           })}
         </div>
       )}
+
+      <div className="pt-4 border-t border-[var(--border-hairline)] flex flex-wrap items-center justify-end gap-2.5">
+        {hasFilters && (
+          <Button
+            type="button"
+            variant="secondary"
+            onClick={onClear}
+            className="px-4 py-2.5 text-xs"
+          >
+            Clear
+          </Button>
+        )}
+        <Button
+          type="submit"
+          isLoading={isLoading}
+          loadingLabel="Filtering..."
+          showArrow
+          className="px-5 py-2.5 text-xs"
+        >
+          Apply Filters
+        </Button>
+      </div>
     </form>
   );
 }

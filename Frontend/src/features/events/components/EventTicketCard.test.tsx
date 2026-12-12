@@ -11,6 +11,7 @@ const baseUpcomingEvent: EventItem = {
   name: 'TypeScript Architecture Summit',
   venue: 'Grand Convention Hall',
   category: 'conference',
+  description: 'Deep dive into typed distributed systems.',
   eventStart: '2027-06-15T18:00:00.000Z',
   googleMapsUrl: null,
   gstRate: 18,
@@ -48,45 +49,121 @@ describe('EventTicketCard', () => {
     vi.restoreAllMocks();
     vi.spyOn(eventsApi, 'getEventImages').mockResolvedValue({
       eventId: 'evt-1',
-      images: [],
-      primaryImage: null,
+      images: [
+        {
+          id: 'img-1',
+          eventId: 'evt-1',
+          url: '/uploads/primary.jpg',
+          originalFilename: 'primary.jpg',
+          mimeType: 'image/jpeg',
+          sizeBytes: 1200,
+          isPrimary: true,
+          sortOrder: 0,
+          createdAt: '',
+          updatedAt: '',
+        },
+        {
+          id: 'img-2',
+          eventId: 'evt-1',
+          url: '/uploads/secondary.jpg',
+          originalFilename: 'secondary.jpg',
+          mimeType: 'image/jpeg',
+          sizeBytes: 1400,
+          isPrimary: false,
+          sortOrder: 1,
+          createdAt: '',
+          updatedAt: '',
+        },
+      ],
+      primaryImage: {
+        id: 'img-1',
+        eventId: 'evt-1',
+        url: '/uploads/primary.jpg',
+        originalFilename: 'primary.jpg',
+        mimeType: 'image/jpeg',
+        sizeBytes: 1200,
+        isPrimary: true,
+        sortOrder: 0,
+        createdAt: '',
+        updatedAt: '',
+      },
     });
   });
 
-  it('renders event metadata, INR price, ticket classes, GST note, and enabled Reserve Pass button', async () => {
+  it('shows primary image on the left and event name, venue, date, hype, Book @ lowest INR price, Event Details, and Reserve Pass on the right', async () => {
     const user = userEvent.setup();
     const onSelect = vi.fn();
+    const onViewDetails = vi.fn();
 
     render(
       <EventTicketCard
-        event={baseUpcomingEvent}
+        event={{ ...baseUpcomingEvent, hypeCount: 7 }}
         nowMs={Date.parse('2026-12-11T12:00:00.000Z')}
         onSelectBook={onSelect}
+        onViewDetails={onViewDetails}
       />
     );
 
-    expect(screen.getByText('CONF-2027')).toBeInTheDocument();
     expect(
       screen.getByRole('heading', { name: /typescript architecture summit/i })
     ).toBeInTheDocument();
     expect(screen.getByText('Grand Convention Hall')).toBeInTheDocument();
-    expect(
-      screen.queryByRole('link', { name: /grand convention hall/i })
-    ).not.toBeInTheDocument();
-    expect(screen.getByText('conference')).toBeInTheDocument();
-    expect(screen.getByText('₹99.50')).toBeInTheDocument();
-    expect(screen.getByText(/\+ 18% GST/i)).toBeInTheDocument();
-    expect(screen.getByText(/standard · ₹99\.50 \(35\)/i)).toBeInTheDocument();
-    expect(screen.getByText(/vip · ₹499\.00 \(10\)/i)).toBeInTheDocument();
-    expect(screen.getByText(/45 seats left/i)).toBeInTheDocument();
+    expect(screen.getByText(/book @ ₹99\.50 inr/i)).toBeInTheDocument();
 
+    // Primary image renders without multi-image carousel controls on the card
+    const img = await screen.findByRole('img', {
+      name: /typescript architecture summit primary image/i,
+    });
+    expect(img).toHaveAttribute(
+      'src',
+      expect.stringContaining('/uploads/primary.jpg')
+    );
+    expect(
+      screen.queryByRole('button', { name: /next image/i })
+    ).not.toBeInTheDocument();
+    expect(screen.queryByText(/1 \/ 2/)).not.toBeInTheDocument();
+
+    // Event id and capacity percentage must never render on card
+    expect(screen.queryByText('evt-1')).not.toBeInTheDocument();
+    expect(screen.queryByText(/booked/i)).not.toBeInTheDocument();
+
+    // Opens Event Details callback
+    await user.click(screen.getByRole('button', { name: /event details/i }));
+    expect(onViewDetails).toHaveBeenCalledWith(
+      expect.objectContaining({ id: 'evt-1' })
+    );
+
+    // Reserve Pass callback
     const button = screen.getByRole('button', { name: /reserve pass/i });
     expect(button).toBeEnabled();
     await user.click(button);
-    expect(onSelect).toHaveBeenCalledWith(baseUpcomingEvent);
-    await waitFor(() => {
-      expect(eventsApi.getEventImages).toHaveBeenCalled();
-    });
+    expect(onSelect).toHaveBeenCalledWith(
+      expect.objectContaining({ id: 'evt-1' })
+    );
+  });
+
+  it('shows the lowest price among still-available ticket classes', () => {
+    render(
+      <EventTicketCard
+        event={{
+          ...baseUpcomingEvent,
+          ticketClasses: [
+            {
+              ...baseUpcomingEvent.ticketClasses![0],
+              availableSeats: 0,
+            },
+            {
+              ...baseUpcomingEvent.ticketClasses![1],
+              price: 499,
+              availableSeats: 5,
+            },
+          ],
+        }}
+        nowMs={Date.parse('2026-12-11T12:00:00.000Z')}
+      />
+    );
+
+    expect(screen.getByText(/book @ ₹499\.00 inr/i)).toBeInTheDocument();
   });
 
   it('renders venue as an external Google Maps link when googleMapsUrl is configured', () => {
@@ -111,12 +188,16 @@ describe('EventTicketCard', () => {
     expect(mapLink).toHaveAttribute('rel', 'noopener noreferrer');
   });
 
-  it('hides booking button for admin users', () => {
+  it('hides booking button for admin users while keeping Event Details', async () => {
+    const user = userEvent.setup();
+    const onViewDetails = vi.fn();
+
     render(
       <EventTicketCard
         event={baseUpcomingEvent}
         nowMs={Date.parse('2026-12-11T12:00:00.000Z')}
         isAdmin
+        onViewDetails={onViewDetails}
       />
     );
 
@@ -124,23 +205,22 @@ describe('EventTicketCard', () => {
       screen.queryByRole('button', { name: /reserve pass/i })
     ).not.toBeInTheDocument();
     expect(screen.getByText(/admin view only/i)).toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: /event details/i }));
+    expect(onViewDetails).toHaveBeenCalledTimes(1);
   });
 
-  it('disables booking when upcoming event is sold out', () => {
-    render(
+  it('disables Reserve Pass when sold out or already started', () => {
+    const { rerender } = render(
       <EventTicketCard
         event={{ ...baseUpcomingEvent, availableSeats: 0 }}
         nowMs={Date.parse('2026-12-11T12:00:00.000Z')}
       />
     );
 
-    expect(screen.getAllByText(/sold out/i).length).toBeGreaterThan(0);
-    const button = screen.getByRole('button', { name: /sold out/i });
-    expect(button).toBeDisabled();
-  });
+    expect(screen.getByRole('button', { name: /sold out/i })).toBeDisabled();
 
-  it('disables booking when event has already started', () => {
-    render(
+    rerender(
       <EventTicketCard
         event={{
           ...baseUpcomingEvent,
@@ -150,24 +230,12 @@ describe('EventTicketCard', () => {
       />
     );
 
-    expect(screen.getAllByText(/event started/i).length).toBeGreaterThan(0);
-    const button = screen.getByRole('button', { name: /event started/i });
-    expect(button).toBeDisabled();
+    expect(
+      screen.getByRole('button', { name: /event started/i })
+    ).toBeDisabled();
   });
 
-  it('highlights low seat availability when 1 to 10 seats remain', () => {
-    render(
-      <EventTicketCard
-        event={{ ...baseUpcomingEvent, availableSeats: 6 }}
-        nowMs={Date.parse('2026-12-11T12:00:00.000Z')}
-      />
-    );
-
-    expect(screen.getByText(/low seats/i)).toBeInTheDocument();
-    expect(screen.getByText(/6 seats left/i)).toBeInTheDocument();
-  });
-
-  it('displays event description and Hype button state transitions cleanly', async () => {
+  it('handles Hype button transitions cleanly for members and read-only badge for admins', async () => {
     const user = userEvent.setup();
     const onHype = vi.fn().mockResolvedValue(undefined);
 
@@ -175,7 +243,6 @@ describe('EventTicketCard', () => {
       <EventTicketCard
         event={{
           ...baseUpcomingEvent,
-          description: 'Acoustic ensemble in a brutalist hall.',
           hypeCount: 12,
           hasHyped: false,
         }}
@@ -184,27 +251,21 @@ describe('EventTicketCard', () => {
       />
     );
 
-    expect(
-      screen.getByText(/acoustic ensemble in a brutalist hall\./i)
-    ).toBeInTheDocument();
     const hypeButton = screen.getByRole('button', { name: /hype/i });
     expect(hypeButton).toBeEnabled();
     expect(screen.getByText('12')).toBeInTheDocument();
-    expect(screen.getByTestId('hype-flame-icon')).toHaveAttribute(
-      'data-filled',
-      'false'
-    );
 
     await user.click(hypeButton);
-    expect(onHype).toHaveBeenCalledWith(
-      expect.objectContaining({ id: 'evt-1' })
-    );
+    await waitFor(() => {
+      expect(onHype).toHaveBeenCalledWith(
+        expect.objectContaining({ id: 'evt-1' })
+      );
+    });
 
     rerender(
       <EventTicketCard
         event={{
           ...baseUpcomingEvent,
-          description: 'Acoustic ensemble in a brutalist hall.',
           hypeCount: 13,
           hasHyped: true,
         }}
@@ -213,15 +274,9 @@ describe('EventTicketCard', () => {
       />
     );
 
-    const hypedButton = screen.getByRole('button', { name: /hyped/i });
-    expect(hypedButton).toBeDisabled();
+    expect(screen.getByRole('button', { name: /hyped/i })).toBeDisabled();
     expect(screen.getByText('13')).toBeInTheDocument();
-    expect(screen.getByTestId('hype-flame-icon')).toHaveAttribute(
-      'data-filled',
-      'true'
-    );
 
-    // Admin users must not see an interactive Hype button
     rerender(
       <EventTicketCard
         event={{
@@ -237,10 +292,9 @@ describe('EventTicketCard', () => {
     expect(
       screen.queryByRole('button', { name: /hype/i })
     ).not.toBeInTheDocument();
-    expect(screen.getByText('13')).toBeInTheDocument();
   });
 
-  it('shows normal (<50%), Amber 50% indicator, and Red 90% indicator priority on booking button', () => {
+  it('applies fill-percentage colors (normal <50%, Amber >=50%, Red >=90%) on Reserve Pass without displaying fill percentage text', () => {
     const { rerender } = render(
       <EventTicketCard
         event={{ ...baseUpcomingEvent, bookingPercentage: 25 }}
@@ -248,13 +302,8 @@ describe('EventTicketCard', () => {
       />
     );
 
-    expect(screen.getByText(/25% booked/i)).toBeInTheDocument();
-    expect(
-      screen.queryByText(/half the tickets are already booked!/i)
-    ).not.toBeInTheDocument();
-    expect(
-      screen.queryByText(/almost sold out! book now\./i)
-    ).not.toBeInTheDocument();
+    expect(screen.queryByText(/25%/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/capacity filled/i)).not.toBeInTheDocument();
 
     rerender(
       <EventTicketCard
@@ -263,10 +312,7 @@ describe('EventTicketCard', () => {
       />
     );
 
-    expect(screen.getByText(/50% booked/i)).toBeInTheDocument();
-    expect(
-      screen.getByText(/half the tickets are already booked!/i)
-    ).toBeInTheDocument();
+    expect(screen.queryByText(/50%/)).not.toBeInTheDocument();
     expect(screen.getByRole('button', { name: /reserve pass/i })).toHaveClass(
       'bg-amber-500'
     );
@@ -278,13 +324,7 @@ describe('EventTicketCard', () => {
       />
     );
 
-    expect(screen.getByText(/92% booked/i)).toBeInTheDocument();
-    expect(
-      screen.getByText(/almost sold out! book now\./i)
-    ).toBeInTheDocument();
-    expect(
-      screen.queryByText(/half the tickets are already booked!/i)
-    ).not.toBeInTheDocument();
+    expect(screen.queryByText(/92%/)).not.toBeInTheDocument();
     expect(screen.getByRole('button', { name: /reserve pass/i })).toHaveClass(
       'bg-rose-600'
     );
