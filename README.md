@@ -2,7 +2,7 @@
 
 A full-stack Event Ticket Booking System built with Node.js, TypeScript, Express, PostgreSQL (Neon), Prisma ORM, React, Vite, and Tailwind CSS.
 
-> **Current Status:** Module 11 (Backend & Frontend improvements: INR currency, ticket classes, GST calculation, Google Maps URL, admin booking restriction) implemented, verified, and containerized (`Backend/Dockerfile`).
+> **Current Status:** Module 15 (Event Staff role, dedicated Admin & Staff login portal, Event Staff management, QR code verification & atomic ticket check-in) implemented and verified.
 
 ## Project Structure
 
@@ -91,10 +91,11 @@ Available frontend scripts:
 
 The PostgreSQL schema ([`Backend/prisma/schema.sql`](Backend/prisma/schema.sql) and [`Backend/prisma/schema.prisma`](Backend/prisma/schema.prisma)) defines three core models:
 
-- **User (`users`)**: UUID primary key, non-empty `name` and `email`, case-insensitive unique email index (`users_email_unique` on `LOWER(email)`), `password_hash`, and `role` (`'user'` or `'admin'`).
+- **User (`users`)**: UUID primary key, non-empty `name` and `email`, case-insensitive unique email index (`users_email_unique` on `LOWER(email)`), `password_hash`, and `role` (`'user'`, `'admin'`, or `'event_staff'`).
 - **Event (`events`)**: UUID primary key, unique `event_code`, non-empty `name`, `venue`, and `category`, `event_start` timestamp, optional `google_maps_url`, `gst_rate` (`0`–`100`), `currency = 'INR'`, `ticket_price >= 0`, and `available_seats >= 0`.
 - **TicketClass (`ticket_classes`)**: UUID primary key, `event_id` foreign key (`ON DELETE CASCADE`), non-empty name (case-insensitive unique per event), `price >= 0`, `available_seats >= 0`, `currency = 'INR'`, and PostgreSQL trigger enforcing `1`–`10` classes per event.
-- **Booking (`bookings`)**: UUID primary key, `user_id`, `event_id`, and optional `ticket_class_id` foreign keys (`ON DELETE RESTRICT`), `ticket_class_name`, `tickets > 0`, `unit_price`, `base_amount`, `gst_rate`, `gst_amount`, `total_price`, `currency = 'INR'`, `booked_at` timestamp, and `status` (`'confirmed'` or `'cancelled'`).
+- **EventStaffAssignment (`event_staff_assignments`)**: UUID primary key, `staff_id` and `event_id` foreign keys (`ON DELETE CASCADE`), `assigned_by` (`ON DELETE SET NULL`), `UNIQUE (staff_id, event_id)`, and PostgreSQL trigger verifying `staff_id` has role `'event_staff'` and `assigned_by` has role `'admin'`.
+- **Booking (`bookings`)**: UUID primary key, `user_id`, `event_id`, and optional `ticket_class_id` foreign keys (`ON DELETE RESTRICT`), `ticket_class_name`, `tickets > 0`, `unit_price`, `base_amount`, `gst_rate`, `gst_amount`, `total_price`, `currency = 'INR'`, `booked_at` timestamp, `status` (`'confirmed'` or `'cancelled'`), `check_in_status` (`'not_checked_in'` or `'checked_in'`), `checked_in_at`, and `checked_in_by` (`ON DELETE SET NULL`), with DB check constraints preventing cancelled check-ins and enforcing check-in timestamp consistency.
 
 ### Safe Event-Deletion Policy
 
@@ -134,7 +135,7 @@ Authenticates a standard user (`role: "user"`) and returns a signed JWT. Admin a
 
 ### `POST /api/auth/admin/login` (Admin Portal)
 
-Authenticates an administrator (`role: "admin"`) and returns a signed JWT. Standard user accounts are rejected with `403` (`20007` `ADMIN_ONLY_ROUTE`).
+Authenticates an administrator (`role: "admin"`) and returns a signed JWT. Standard user and event staff accounts are rejected with `403` (`20007` `ADMIN_ONLY_ROUTE`).
 
 - **Request Body**:
   ```json
@@ -145,6 +146,14 @@ Authenticates an administrator (`role: "admin"`) and returns a signed JWT. Stand
   ```
 - **Success (`200 OK`)**: Returns `{ "success": true, "data": { "user": { ... }, "token": "<jwt>" } }`.
 - **Errors**: `401` (`20010` `INVALID_CREDENTIALS`), `403` (`20007` `ADMIN_ONLY_ROUTE`), `422` (`10008` `VALIDATION_ERROR`).
+
+### `POST /api/auth/staff/login` (Event Staff Portal)
+
+Authenticates an Event Staff member (`role: "event_staff"`) and returns a signed JWT. Standard user and admin accounts are rejected with `403` (`20011` `STAFF_ONLY_ROUTE`).
+
+- **Frontend Portals**: Member sign-in is served on `/login`, while Admin and Event Staff share the dedicated Operations Portal at `/staff/login` and `/admin/login`.
+- **Success (`200 OK`)**: Returns `{ "success": true, "data": { "user": { ... }, "token": "<jwt>" } }`.
+- **Errors**: `401` (`20010` `INVALID_CREDENTIALS`), `403` (`20011` `STAFF_ONLY_ROUTE`), `422` (`10008` `VALIDATION_ERROR`).
 
 ### Using Bearer Tokens on Protected Routes
 
@@ -297,4 +306,24 @@ Atomically cancels a confirmed booking inside a PostgreSQL transaction before th
   - Locks the booking row (`FOR UPDATE`), verifies ownership (`userId === req.user.id`), confirms the booking is not already cancelled, locks the associated event row (`FOR UPDATE`), and verifies `eventStart > now`.
   - Transitions `bookings.status` from `'confirmed'` to `'cancelled'` and increments `events.available_seats` by `booking.tickets` in the same transaction.
 - **Success (`200 OK`)**: `{ "success": true, "data": { "booking": { ... "status": "cancelled", "event": { ... } } } }`.
-- **Errors**: `401` (`20001`/`20002`/`20003`), `403` (`50006` `BOOKING_OWNERSHIP_REQUIRED`), `404` (`50001` `BOOKING_NOT_FOUND`), `400` (`50005` `CANCELLATION_WINDOW_CLOSED`), `409` (`50004` `BOOKING_ALREADY_CANCELLED`), `422` (`10008` `VALIDATION_ERROR`).
+- **Errors**: `401` (`20001`/`20002`/`20003`), `403` (`50006` `BOOKING_OWNERSHIP_REQUIRED`), `404` (`50001` `BOOKING_NOT_FOUND`), `400` (`50005` `CANCELLATION_WINDOW_CLOSED`), `409` (`50004` `BOOKING_ALREADY_CANCELLED`, `50012` `CANNOT_CANCEL_CHECKED_IN_BOOKING`), `422` (`10008` `VALIDATION_ERROR`).
+
+## Event Staff & Ticket Check-In Endpoints
+
+### Admin Staff Management (Admin Only)
+
+- `POST /api/staff` — Create an `event_staff` account (`name`, `email`, `password`, optional `eventIds`).
+- `GET /api/staff` — List all `event_staff` accounts and their assigned events.
+- `GET /api/staff/:staffId` — Retrieve one `event_staff` account and assigned events.
+- `PATCH /api/staff/:staffId` — Update staff `name`, optional `password`, or `eventIds`.
+- `PUT /api/staff/:staffId/events` — Replace assigned `eventIds` for a staff member.
+- `POST /api/staff/:staffId/events` — Assign a staff member to `{ eventId }`.
+- `DELETE /api/staff/:staffId/events/:eventId` — Unassign a staff member from an event.
+- `DELETE /api/staff/:staffId` — Delete an `event_staff` account.
+
+### Event Staff Check-In Operations (`event_staff` Only)
+
+- `GET /api/staff/events` — List only the events assigned to the authenticated `event_staff` user with check-in counts.
+- `GET /api/staff/events/:eventId` — Retrieve one assigned event (returns `403` `30006` `STAFF_NOT_ASSIGNED_TO_EVENT` for unassigned events).
+- `POST /api/staff/tickets/verify` — Verify an HMAC-signed ticket QR payload (`{ qrData, eventId? }`), checking booking existence, assigned event authorization, and returning `verificationStatus` (`valid`, `already_checked_in`, or `cancelled`) with attendee/booking details.
+- `POST /api/staff/tickets/check-in` — Atomically mark a confirmed booking as `checked_in` inside a PostgreSQL transaction (`SELECT ... FOR UPDATE`), storing `checkedInAt` and `checkedInBy`. Rejects invalid QRs (`400` `50009`), unassigned events (`403` `30006`), cancelled bookings (`409` `50011`), and duplicate/concurrent check-ins (`409` `50010`).

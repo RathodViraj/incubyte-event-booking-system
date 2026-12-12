@@ -1,7 +1,7 @@
 import { useState } from 'react';
 
 interface GatePassDeckProps {
-  portal?: 'user' | 'admin';
+  portal?: 'user' | 'admin' | 'event_staff';
   hasInput: boolean;
   isSubmitting: boolean;
   hasError: boolean;
@@ -56,12 +56,15 @@ export function GatePassDeck({
   const [activeIndex, setActiveIndex] = useState(0);
   const currentPass = SAMPLE_PASSES[activeIndex];
   const isAdminPortal = portal === 'admin';
+  const isStaffPortal = portal === 'event_staff';
 
   const gateState = isSubmitting
     ? {
         label: isAdminPortal
           ? 'SCANNING // VERIFYING ADMIN KEY'
-          : 'SCANNING // VERIFYING TOKEN',
+          : isStaffPortal
+            ? 'SCANNING // VERIFYING STAFF BADGE'
+            : 'SCANNING // VERIFYING TOKEN',
         tone: 'text-amber-300 bg-amber-500/15 border-amber-400/30',
       }
     : hasError
@@ -73,13 +76,17 @@ export function GatePassDeck({
         ? {
             label: isAdminPortal
               ? 'ADMIN GATE // READY TO VERIFY'
-              : 'PASS READY // AWAITING ENTRY',
+              : isStaffPortal
+                ? 'STAFF GATE // READY TO VERIFY'
+                : 'PASS READY // AWAITING ENTRY',
             tone: 'text-emerald-300 bg-emerald-500/15 border-emerald-400/30',
           }
         : {
             label: isAdminPortal
               ? 'ADMIN GATE // ORGANIZER CLEARANCE'
-              : 'GATE STANDBY // ENTER PASS',
+              : isStaffPortal
+                ? 'STAFF GATE // CHECK-IN CLEARANCE'
+                : 'GATE STANDBY // ENTER PASS',
             tone: 'text-stone-300 bg-white/10 border-white/15',
           };
 
@@ -91,17 +98,25 @@ export function GatePassDeck({
     <div className="mx-auto max-w-xl">
       <div className="mb-8">
         <p className="font-mono text-xs uppercase tracking-[0.22em] text-[#FF5A3C]">
-          {isAdminPortal ? 'Organizer Clearance' : 'Gate Check-In'}
+          {isAdminPortal
+            ? 'Organizer Clearance'
+            : isStaffPortal
+              ? 'Event Staff Clearance'
+              : 'Gate Check-In'}
         </p>
         <h2 className="mt-2 font-display text-3xl xl:text-4xl font-extrabold tracking-tight text-[#F5F2EB]">
           {isAdminPortal
             ? 'Enter the Admin Studio ledger.'
-            : 'Step back into the live seat ledger.'}
+            : isStaffPortal
+              ? 'Launch the Gate QR Check-In desk.'
+              : 'Step back into the live seat ledger.'}
         </h2>
         <p className="mt-2.5 text-sm leading-relaxed text-stone-400">
           {isAdminPortal
-            ? 'Authenticated through the dedicated admin sign-in endpoint to manage events, schedules, and seat capacity.'
-            : 'Reserve seats with concurrency-safe transactions, inspect upcoming venues, or manage your active bookings.'}
+            ? 'Authenticated through the dedicated admin sign-in endpoint to manage events, schedules, staff accounts, and seat capacity.'
+            : isStaffPortal
+              ? 'Authenticated through the dedicated event staff endpoint to scan attendee QR passes and record atomic event attendance.'
+              : 'Reserve seats with concurrency-safe transactions, inspect upcoming venues, or manage your active bookings.'}
         </p>
       </div>
 

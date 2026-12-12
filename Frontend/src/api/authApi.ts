@@ -30,4 +30,12 @@ export const authApi = {
       auth: false,
     });
   },
+
+  staffLogin(payload: LoginRequest): Promise<LoginResponseData> {
+    return apiRequest<LoginResponseData>('/auth/staff/login', {
+      method: 'POST',
+      body: payload,
+      auth: false,
+    });
+  },
 };

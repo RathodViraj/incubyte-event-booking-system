@@ -27,8 +27,10 @@ interface AuthContextValue {
   token: string | null;
   isAuthenticated: boolean;
   isAdmin: boolean;
+  isStaff: boolean;
   login: (credentials: LoginRequest) => Promise<User>;
   adminLogin: (credentials: LoginRequest) => Promise<User>;
+  staffLogin: (credentials: LoginRequest) => Promise<User>;
   register: (payload: RegisterRequest) => Promise<User>;
   logout: () => void;
 }
@@ -76,6 +78,14 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     [applyLoginResult]
   );
 
+  const staffLogin = useCallback(
+    async (credentials: LoginRequest): Promise<User> => {
+      const result = await authApi.staffLogin(credentials);
+      return applyLoginResult(result);
+    },
+    [applyLoginResult]
+  );
+
   const register = useCallback(
     async (payload: RegisterRequest): Promise<User> => {
       await authApi.register(payload);
@@ -94,12 +104,14 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       token: session?.token ?? null,
       isAuthenticated: Boolean(session?.token && session?.user),
       isAdmin: session?.user?.role === 'admin',
+      isStaff: session?.user?.role === 'event_staff',
       login,
       adminLogin,
+      staffLogin,
       register,
       logout,
     }),
-    [session, login, adminLogin, register, logout]
+    [session, login, adminLogin, staffLogin, register, logout]
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

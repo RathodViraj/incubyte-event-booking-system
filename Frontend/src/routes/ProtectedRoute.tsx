@@ -6,17 +6,55 @@ interface ProtectedRouteProps {
   requiredRole?: UserRole;
 }
 
+function getHomePathForRole(role: UserRole): string {
+  if (role === 'admin') return '/admin';
+  if (role === 'event_staff') return '/staff';
+  return '/events';
+}
+
+function getLoginPathForRole(requiredRole?: UserRole): string {
+  if (requiredRole === 'admin') return '/admin/login';
+  if (requiredRole === 'event_staff') return '/staff/login';
+  return '/login';
+}
+
 export function ProtectedRoute({ requiredRole }: ProtectedRouteProps) {
   const { isAuthenticated, user } = useAuth();
   const location = useLocation();
 
   if (!isAuthenticated || !user) {
-    const loginPath = requiredRole === 'admin' ? '/admin/login' : '/login';
-    return <Navigate to={loginPath} replace state={{ from: location }} />;
+    return (
+      <Navigate
+        to={getLoginPathForRole(requiredRole)}
+        replace
+        state={{ from: location }}
+      />
+    );
   }
 
   if (requiredRole && user.role !== requiredRole) {
-    const isAdminRequired = requiredRole === 'admin';
+    const homePath = getHomePathForRole(user.role);
+    const homeLabel =
+      user.role === 'admin'
+        ? 'Open Admin Studio'
+        : user.role === 'event_staff'
+          ? 'Open Staff Check-In'
+          : 'Return to Upcoming Events';
+
+    const title =
+      requiredRole === 'admin'
+        ? 'Admin access required'
+        : requiredRole === 'event_staff'
+          ? 'Event staff access required'
+          : 'Standard user access required';
+
+    const description =
+      requiredRole === 'admin'
+        ? `Your current pass (${user.email}) is not scoped for Admin Studio. Event management and staff provisioning require an administrator account.`
+        : requiredRole === 'event_staff'
+          ? `Your current pass (${user.email}) does not have Event Staff permissions. Ticket scanning and attendance check-in require an assigned event_staff account.`
+          : `Operational accounts (${user.email}) cannot create or hold personal ticket bookings.`;
+
     return (
       <section className="mx-auto max-w-xl px-4 py-16">
         <div className="rounded-2xl border border-stone-300 dark:border-zinc-800 bg-[var(--surface-elevated)] p-8 shadow-sm">
@@ -25,23 +63,17 @@ export function ProtectedRoute({ requiredRole }: ProtectedRouteProps) {
             403 · Clearance Insufficient
           </div>
           <h1 className="mt-4 font-display text-2xl font-bold tracking-tight text-[var(--ink-primary)]">
-            {isAdminRequired
-              ? 'Admin access required'
-              : 'Standard user access required'}
+            {title}
           </h1>
           <p className="mt-2 text-sm leading-relaxed text-[var(--ink-muted)]">
-            {isAdminRequired
-              ? `Your current pass (${user.email}) is scoped to standard member actions. Event management and seat allocation require an administrator pass verified by the server.`
-              : `Administrator accounts (${user.email}) manage events in Admin Studio and cannot create or hold personal ticket bookings.`}
+            {description}
           </p>
           <div className="mt-6 flex flex-wrap gap-3">
             <Link
-              to={isAdminRequired ? '/events' : '/admin'}
+              to={homePath}
               className="btn-ticket inline-flex items-center gap-2 rounded-xl bg-[var(--accent)] px-4 py-2.5 text-sm font-semibold text-white transition-all"
             >
-              {isAdminRequired
-                ? 'Return to Upcoming Events'
-                : 'Open Admin Studio'}
+              {homeLabel}
               <span aria-hidden="true">-&gt;</span>
             </Link>
           </div>
@@ -54,10 +86,11 @@ export function ProtectedRoute({ requiredRole }: ProtectedRouteProps) {
 }
 
 export function GuestOnlyRoute() {
-  const { isAuthenticated } = useAuth();
+  const { isAuthenticated, user } = useAuth();
   const location = useLocation();
   const state = location.state as { from?: { pathname?: string } } | null;
-  const destination = state?.from?.pathname || '/events';
+  const fallbackDestination = user ? getHomePathForRole(user.role) : '/events';
+  const destination = state?.from?.pathname || fallbackDestination;
 
   if (isAuthenticated) {
     return <Navigate to={destination} replace />;

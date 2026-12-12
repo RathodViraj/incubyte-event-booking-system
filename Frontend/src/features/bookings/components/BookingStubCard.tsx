@@ -31,7 +31,8 @@ export function BookingStubCard({
   const startMs = event ? Date.parse(event.eventStart) : NaN;
   const hasStarted = !Number.isNaN(startMs) && startMs <= nowMs;
   const isConfirmed = booking.status === 'confirmed';
-  const canCancel = isConfirmed && !hasStarted;
+  const isCheckedIn = booking.checkInStatus === 'checked_in';
+  const canCancel = isConfirmed && !isCheckedIn && !hasStarted;
 
   const { date, time } = event
     ? formatEventDateTime(event.eventStart)
@@ -75,6 +76,11 @@ export function BookingStubCard({
               <span className="h-1.5 w-1.5 rounded-full bg-current" />
               {booking.status}
             </span>
+            {isCheckedIn && (
+              <span className="inline-flex items-center gap-1.5 rounded-full border border-sky-500/35 bg-sky-500/10 px-2.5 py-0.5 font-mono text-[10px] font-semibold uppercase tracking-wider text-sky-700 dark:text-sky-300">
+                Checked In
+              </span>
+            )}
           </div>
 
           <h2 className="mt-3 font-display text-xl font-bold tracking-tight text-[var(--ink-primary)]">
@@ -224,7 +230,9 @@ export function BookingStubCard({
             <p className="font-mono text-[10px] uppercase tracking-wider text-[var(--ink-subtle)]">
               {booking.status === 'cancelled'
                 ? 'Cancelled · Seats Restored'
-                : 'Cancellation Closed · Event Started'}
+                : isCheckedIn
+                  ? 'Checked In · Pass Redeemed'
+                  : 'Cancellation Closed · Event Started'}
             </p>
           )}
         </div>

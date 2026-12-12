@@ -8,7 +8,7 @@ import {
 } from '../features/auth/authStorage';
 import { GuestOnlyRoute, ProtectedRoute } from './ProtectedRoute';
 
-function createJwt(role: 'user' | 'admin'): string {
+function createJwt(role: 'user' | 'admin' | 'event_staff'): string {
   const header = btoa(JSON.stringify({ alg: 'HS256', typ: 'JWT' }));
   const body = btoa(
     JSON.stringify({
@@ -205,5 +205,83 @@ describe('Route guards', () => {
 
     expect(screen.getByText('Events Page')).toBeInTheDocument();
     expect(screen.queryByText('Login Page')).not.toBeInTheDocument();
+  });
+
+  it('redirects unauthenticated /staff requests to /staff/login and enforces event_staff role', () => {
+    render(
+      <MemoryRouter initialEntries={['/staff']}>
+        <AuthProvider>
+          <Routes>
+            <Route path="/staff/login" element={<div>Staff Login Page</div>} />
+            <Route element={<ProtectedRoute requiredRole="event_staff" />}>
+              <Route path="/staff" element={<div>Staff Dashboard</div>} />
+            </Route>
+          </Routes>
+        </AuthProvider>
+      </MemoryRouter>
+    );
+
+    expect(screen.getByText('Staff Login Page')).toBeInTheDocument();
+    expect(screen.queryByText('Staff Dashboard')).not.toBeInTheDocument();
+
+    saveAuthSession({
+      token: createJwt('user'),
+      user: {
+        id: 'user-1',
+        name: 'Member',
+        email: 'user@example.com',
+        role: 'user',
+        createdAt: '',
+        updatedAt: '',
+      },
+    });
+
+    render(
+      <MemoryRouter initialEntries={['/staff']}>
+        <AuthProvider>
+          <Routes>
+            <Route element={<ProtectedRoute requiredRole="event_staff" />}>
+              <Route path="/staff" element={<div>Staff Dashboard</div>} />
+            </Route>
+          </Routes>
+        </AuthProvider>
+      </MemoryRouter>
+    );
+
+    expect(screen.queryByText('Staff Dashboard')).not.toBeInTheDocument();
+    expect(
+      screen.getByText(/event staff access required/i)
+    ).toBeInTheDocument();
+  });
+
+  it('redirects authenticated event_staff away from GuestOnlyRoute to /staff', () => {
+    saveAuthSession({
+      token: createJwt('event_staff'),
+      user: {
+        id: 'staff-1',
+        name: 'Staff',
+        email: 'staff@example.com',
+        role: 'event_staff',
+        createdAt: '',
+        updatedAt: '',
+      },
+    });
+
+    render(
+      <MemoryRouter initialEntries={['/staff/login']}>
+        <AuthProvider>
+          <Routes>
+            <Route path="/staff" element={<div>Staff Dashboard</div>} />
+            <Route path="/events" element={<div>Events Page</div>} />
+            <Route element={<GuestOnlyRoute />}>
+              <Route path="/staff/login" element={<div>Staff Login</div>} />
+            </Route>
+          </Routes>
+        </AuthProvider>
+      </MemoryRouter>
+    );
+
+    expect(screen.getByText('Staff Dashboard')).toBeInTheDocument();
+    expect(screen.queryByText('Staff Login')).not.toBeInTheDocument();
   });
 });

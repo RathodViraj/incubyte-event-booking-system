@@ -23,25 +23,17 @@ function createJwt(role: 'user' | 'admin' = 'user'): string {
 }
 
 function renderLogin(
-  initialEntry: string | { pathname: string; state?: unknown } = '/login',
-  defaultPortal: 'user' | 'admin' = 'user'
+  initialEntry: string | { pathname: string; state?: unknown } = '/login'
 ) {
   return render(
     <MemoryRouter initialEntries={[initialEntry]}>
       <ThemeProvider>
         <AuthProvider>
           <Routes>
-            <Route
-              path="/login"
-              element={<LoginPage defaultPortal={defaultPortal} />}
-            />
-            <Route
-              path="/admin/login"
-              element={<LoginPage defaultPortal="admin" />}
-            />
+            <Route path="/login" element={<LoginPage />} />
+            <Route path="/staff/login" element={<div>Operations Login</div>} />
             <Route path="/events" element={<div>Events Dashboard</div>} />
             <Route path="/bookings" element={<div>Bookings Dashboard</div>} />
-            <Route path="/admin" element={<div>Admin Studio Page</div>} />
           </Routes>
         </AuthProvider>
       </ThemeProvider>
@@ -184,42 +176,19 @@ describe('LoginPage', () => {
     expect(passwordInput).toHaveAttribute('type', 'password');
   });
 
-  it('switches to Admin Sign In portal, calls authApi.adminLogin, and navigates to /admin', async () => {
-    const user = userEvent.setup();
-    const adminToken = createJwt('admin');
-    const adminLoginSpy = vi.spyOn(authApi, 'adminLogin').mockResolvedValue({
-      token: adminToken,
-      user: {
-        id: 'admin-1',
-        name: 'Lead Organizer',
-        email: 'admin@example.com',
-        role: 'admin',
-        createdAt: '',
-        updatedAt: '',
-      },
-    });
-    const userLoginSpy = vi.spyOn(authApi, 'login');
-
+  it('renders only standard member login without admin portal switcher and links to operations portal', () => {
     renderLogin();
 
-    await user.click(screen.getByRole('button', { name: /admin sign in/i }));
-    await user.type(
-      screen.getByLabelText(/email address/i),
-      'admin@example.com'
-    );
-    await user.type(screen.getByLabelText(/^password$/i), 'AdminPass123!');
-    await user.click(
-      screen.getByRole('button', { name: /verify & enter admin/i })
-    );
+    expect(
+      screen.queryByRole('button', { name: /admin sign in/i })
+    ).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole('button', { name: /member sign in/i })
+    ).not.toBeInTheDocument();
 
-    await waitFor(() => {
-      expect(screen.getByText('Admin Studio Page')).toBeInTheDocument();
+    const opsLink = screen.getByRole('link', {
+      name: /staff & admin portal/i,
     });
-    expect(adminLoginSpy).toHaveBeenCalledWith({
-      email: 'admin@example.com',
-      password: 'AdminPass123!',
-    });
-    expect(userLoginSpy).not.toHaveBeenCalled();
-    expect(getAuthToken()).toBe(adminToken);
+    expect(opsLink).toHaveAttribute('href', '/staff/login');
   });
 });

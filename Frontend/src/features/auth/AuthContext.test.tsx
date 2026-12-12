@@ -26,8 +26,10 @@ function AuthProbe() {
     user,
     isAuthenticated,
     isAdmin,
+    isStaff,
     login,
     adminLogin,
+    staffLogin,
     register,
     logout,
   } = useAuth();
@@ -36,7 +38,9 @@ function AuthProbe() {
       <span data-testid="auth-status">
         {isAuthenticated ? 'authenticated' : 'guest'}
       </span>
-      <span data-testid="auth-role">{isAdmin ? 'admin' : 'standard'}</span>
+      <span data-testid="auth-role">
+        {isAdmin ? 'admin' : isStaff ? 'event_staff' : 'standard'}
+      </span>
       <span data-testid="auth-user">{user?.email ?? 'none'}</span>
       <button
         type="button"
@@ -56,6 +60,17 @@ function AuthProbe() {
         }
       >
         Do Admin Login
+      </button>
+      <button
+        type="button"
+        onClick={() =>
+          void staffLogin({
+            email: 'staff@example.com',
+            password: 'password123',
+          })
+        }
+      >
+        Do Staff Login
       </button>
       <button
         type="button"
@@ -234,5 +249,43 @@ describe('AuthContext', () => {
       password: 'password123',
     });
     expect(getAuthToken()).toBe(adminToken);
+  });
+
+  it('calls authApi.staffLogin and stores event_staff JWT cookie on staffLogin', async () => {
+    const user = userEvent.setup();
+    const staffToken = createJwt({
+      sub: 'staff-1',
+      email: 'staff@example.com',
+      role: 'event_staff',
+      exp: Math.floor(Date.now() / 1000) + 3600,
+    });
+    const staffUser: User = {
+      ...sampleUser,
+      id: 'staff-1',
+      name: 'Gate Staff',
+      email: 'staff@example.com',
+      role: 'event_staff',
+    };
+
+    const staffLoginSpy = vi
+      .spyOn(authApi, 'staffLogin')
+      .mockResolvedValue({ user: staffUser, token: staffToken });
+
+    render(
+      <AuthProvider>
+        <AuthProbe />
+      </AuthProvider>
+    );
+
+    await user.click(screen.getByRole('button', { name: /do staff login/i }));
+
+    await waitFor(() => {
+      expect(screen.getByTestId('auth-role')).toHaveTextContent('event_staff');
+    });
+    expect(staffLoginSpy).toHaveBeenCalledWith({
+      email: 'staff@example.com',
+      password: 'password123',
+    });
+    expect(getAuthToken()).toBe(staffToken);
   });
 });

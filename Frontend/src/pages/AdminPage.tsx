@@ -4,11 +4,15 @@ import { eventsApi } from '../api/eventsApi';
 import { Button } from '../components/Button';
 import { AdminEventFormModal } from '../features/admin/components/AdminEventFormModal';
 import { AdminEventRow } from '../features/admin/components/AdminEventRow';
+import { AdminStaffSection } from '../features/admin/components/AdminStaffSection';
 import { useAuth } from '../features/auth/AuthContext';
 import type { EventItem, PaginationMeta } from '../types/api';
 
+type AdminTab = 'events' | 'staff';
+
 export function AdminPage() {
   const { user } = useAuth();
+  const [activeTab, setActiveTab] = useState<AdminTab>('events');
   const [events, setEvents] = useState<EventItem[]>([]);
   const [pagination, setPagination] = useState<PaginationMeta | null>(null);
   const [isLoading, setIsLoading] = useState(true);
@@ -220,81 +224,114 @@ export function AdminPage() {
         </div>
       </div>
 
-      {feedback && (
-        <div
-          role={feedback.tone === 'error' ? 'alert' : 'status'}
-          className={`rounded-xl border px-4 py-3 text-sm font-medium ${
-            feedback.tone === 'success'
-              ? 'border-emerald-500/35 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300'
-              : 'border-rose-500/35 bg-rose-500/10 text-rose-700 dark:text-rose-300'
+      <div className="flex flex-wrap items-center gap-2 rounded-xl border border-[var(--border-hairline)] bg-[var(--surface-elevated)] p-1.5 w-fit">
+        <button
+          type="button"
+          onClick={() => setActiveTab('events')}
+          className={`rounded-lg px-4 py-1.5 font-mono text-xs font-semibold uppercase tracking-wider transition-colors cursor-pointer ${
+            activeTab === 'events'
+              ? 'bg-[var(--accent)] text-white'
+              : 'text-[var(--ink-muted)] hover:text-[var(--ink-primary)]'
           }`}
         >
-          {feedback.message}
-        </div>
-      )}
-
-      {isLoading ? (
-        <div aria-label="Loading admin events" className="space-y-4">
-          {[0, 1, 2].map((slot) => (
-            <div
-              key={slot}
-              className="h-32 animate-pulse rounded-2xl border border-[var(--border-hairline)] bg-[var(--surface-elevated)]"
-            />
-          ))}
-        </div>
-      ) : errorMessage ? (
-        <div
-          role="alert"
-          className="rounded-2xl border border-rose-500/35 bg-rose-500/10 p-6 sm:p-8"
+          Events &amp; Inventory
+        </button>
+        <button
+          type="button"
+          onClick={() => setActiveTab('staff')}
+          className={`rounded-lg px-4 py-1.5 font-mono text-xs font-semibold uppercase tracking-wider transition-colors cursor-pointer ${
+            activeTab === 'staff'
+              ? 'bg-[var(--accent)] text-white'
+              : 'text-[var(--ink-muted)] hover:text-[var(--ink-primary)]'
+          }`}
         >
-          <p className="text-base font-semibold text-[var(--ink-primary)]">
-            {errorMessage}
-          </p>
-          <div className="mt-4">
-            <Button type="button" onClick={() => void loadInitialEvents()}>
-              Retry Studio Load
-            </Button>
-          </div>
-        </div>
-      ) : events.length === 0 ? (
-        <div className="rounded-2xl border border-dashed border-[var(--border-strong)] bg-[var(--surface-elevated)] p-10 text-center">
-          <h2 className="font-display text-xl font-bold text-[var(--ink-primary)]">
-            No upcoming events yet
-          </h2>
-          <p className="mt-1.5 text-sm text-[var(--ink-muted)]">
-            Publish your first upcoming event to open ticket reservations.
-          </p>
-          <div className="mt-6">
-            <Button
-              type="button"
-              onClick={() => setModalState({ mode: 'create' })}
-            >
-              + Create Event
-            </Button>
-          </div>
-        </div>
+          Event Staff
+        </button>
+      </div>
+
+      {activeTab === 'staff' ? (
+        <AdminStaffSection events={events} />
       ) : (
         <>
-          <div className="space-y-4">
-            {events.map((eventItem) => (
-              <AdminEventRow
-                key={eventItem.id}
-                event={eventItem}
-                isBusy={busyEventId === eventItem.id}
-                onEdit={(item) => setModalState({ mode: 'edit', event: item })}
-                onAddSeats={handleAddSeats}
-                onDelete={handleDelete}
-              />
-            ))}
-          </div>
-
-          {pagination?.hasNextPage && (
+          {feedback && (
             <div
-              ref={sentinelRef}
-              className="py-4 text-center font-mono text-xs uppercase tracking-wider text-[var(--ink-subtle)]"
+              role={feedback.tone === 'error' ? 'alert' : 'status'}
+              className={`rounded-xl border px-4 py-3 text-sm font-medium ${
+                feedback.tone === 'success'
+                  ? 'border-emerald-500/35 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300'
+                  : 'border-rose-500/35 bg-rose-500/10 text-rose-700 dark:text-rose-300'
+              }`}
             >
-              {isLoadingMore ? 'Loading more events...' : 'Scroll for more'}
+              {feedback.message}
             </div>
+          )}
+
+          {isLoading ? (
+            <div aria-label="Loading admin events" className="space-y-4">
+              {[0, 1, 2].map((slot) => (
+                <div
+                  key={slot}
+                  className="h-32 animate-pulse rounded-2xl border border-[var(--border-hairline)] bg-[var(--surface-elevated)]"
+                />
+              ))}
+            </div>
+          ) : errorMessage ? (
+            <div
+              role="alert"
+              className="rounded-2xl border border-rose-500/35 bg-rose-500/10 p-6 sm:p-8"
+            >
+              <p className="text-base font-semibold text-[var(--ink-primary)]">
+                {errorMessage}
+              </p>
+              <div className="mt-4">
+                <Button type="button" onClick={() => void loadInitialEvents()}>
+                  Retry Studio Load
+                </Button>
+              </div>
+            </div>
+          ) : events.length === 0 ? (
+            <div className="rounded-2xl border border-dashed border-[var(--border-strong)] bg-[var(--surface-elevated)] p-10 text-center">
+              <h2 className="font-display text-xl font-bold text-[var(--ink-primary)]">
+                No upcoming events yet
+              </h2>
+              <p className="mt-1.5 text-sm text-[var(--ink-muted)]">
+                Publish your first upcoming event to open ticket reservations.
+              </p>
+              <div className="mt-6">
+                <Button
+                  type="button"
+                  onClick={() => setModalState({ mode: 'create' })}
+                >
+                  + Create Event
+                </Button>
+              </div>
+            </div>
+          ) : (
+            <>
+              <div className="space-y-4">
+                {events.map((eventItem) => (
+                  <AdminEventRow
+                    key={eventItem.id}
+                    event={eventItem}
+                    isBusy={busyEventId === eventItem.id}
+                    onEdit={(item) =>
+                      setModalState({ mode: 'edit', event: item })
+                    }
+                    onAddSeats={handleAddSeats}
+                    onDelete={handleDelete}
+                  />
+                ))}
+              </div>
+
+              {pagination?.hasNextPage && (
+                <div
+                  ref={sentinelRef}
+                  className="py-4 text-center font-mono text-xs uppercase tracking-wider text-[var(--ink-subtle)]"
+                >
+                  {isLoadingMore ? 'Loading more events...' : 'Scroll for more'}
+                </div>
+              )}
+            </>
           )}
         </>
       )}

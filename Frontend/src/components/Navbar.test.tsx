@@ -11,7 +11,7 @@ import {
 import { ThemeProvider } from '../features/theme/ThemeContext';
 import { Navbar } from './Navbar';
 
-function createJwt(role: 'user' | 'admin'): string {
+function createJwt(role: 'user' | 'admin' | 'event_staff'): string {
   const header = btoa(JSON.stringify({ alg: 'HS256', typ: 'JWT' }));
   const body = btoa(
     JSON.stringify({
@@ -32,7 +32,10 @@ function renderNavbar(initialPath = '/events') {
           <Navbar />
           <Routes>
             <Route path="/events" element={<div>Events</div>} />
+            <Route path="/staff" element={<div>Staff</div>} />
             <Route path="/login" element={<div>Login</div>} />
+            <Route path="/admin/login" element={<div>Login</div>} />
+            <Route path="/staff/login" element={<div>Login</div>} />
           </Routes>
         </AuthProvider>
       </ThemeProvider>
@@ -110,5 +113,34 @@ describe('Navbar role-aware navigation', () => {
 
     expect(getAuthToken()).toBeNull();
     expect(screen.getByText('Login')).toBeInTheDocument();
+  });
+
+  it('shows Staff Check-In and hides Events, My Bookings, and Admin Studio for event_staff users', () => {
+    saveAuthSession({
+      token: createJwt('event_staff'),
+      user: {
+        id: 'staff-1',
+        name: 'Gate Inspector',
+        email: 'staff@example.com',
+        role: 'event_staff',
+        createdAt: '',
+        updatedAt: '',
+      },
+    });
+
+    renderNavbar('/staff');
+
+    expect(
+      screen.getByRole('link', { name: /staff check-in/i })
+    ).toBeInTheDocument();
+    expect(
+      screen.queryByRole('link', { name: /^events$/i })
+    ).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole('link', { name: /my bookings/i })
+    ).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole('link', { name: /admin studio/i })
+    ).not.toBeInTheDocument();
   });
 });

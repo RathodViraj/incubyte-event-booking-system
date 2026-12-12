@@ -18,7 +18,7 @@ export interface AuthSession {
 }
 
 function isValidRole(value: unknown): value is UserRole {
-  return value === 'user' || value === 'admin';
+  return value === 'user' || value === 'admin' || value === 'event_staff';
 }
 
 function decodeBase64Url(segment: string): string {

@@ -1,7 +1,8 @@
-export type UserRole = 'user' | 'admin';
+export type UserRole = 'user' | 'admin' | 'event_staff';
 export type CurrencyCode = 'INR';
 export type EventSortBy = 'date' | 'most_hyped';
 export type HypeInterval = '24h' | '3d' | '7d';
+export type CheckInStatus = 'not_checked_in' | 'checked_in';
 
 export interface User {
   id: string;
@@ -99,6 +100,9 @@ export interface Booking {
   totalPrice: number;
   currency?: CurrencyCode;
   status: BookingStatus;
+  checkInStatus?: CheckInStatus;
+  checkedInAt?: string | null;
+  checkedInBy?: string | null;
   bookedAt: string;
   updatedAt: string;
   event?: BookingEventSummary;
@@ -285,4 +289,93 @@ export interface DeleteEventImageResponseData {
   deletedImageId: string;
   images: EventImage[];
   primaryImage: EventImage | null;
+}
+
+export interface StaffAssignedEventSummary {
+  id: string;
+  eventCode: string;
+  name: string;
+  venue: string;
+  category: string;
+  eventStart: string;
+  availableSeats: number;
+  totalCapacity: number;
+  bookedTickets: number;
+  confirmedBookingsCount: number;
+  checkedInBookingsCount: number;
+  confirmedTicketsCount: number;
+  checkedInTicketsCount: number;
+}
+
+export interface StaffAccount extends User {
+  assignedEvents: StaffAssignedEventSummary[];
+}
+
+export interface CreateStaffRequest {
+  name: string;
+  email: string;
+  password: string;
+  eventIds?: string[];
+}
+
+export interface UpdateStaffRequest {
+  name?: string;
+  password?: string;
+  eventIds?: string[];
+}
+
+export interface StaffListResponseData {
+  staff: StaffAccount[];
+}
+
+export interface StaffResponseData {
+  staff: StaffAccount;
+}
+
+export interface DeleteStaffResponseData {
+  id: string;
+}
+
+export interface StaffAssignedEventsResponseData {
+  events: StaffAssignedEventSummary[];
+}
+
+export interface StaffAssignedEventResponseData {
+  event: StaffAssignedEventSummary;
+}
+
+export type TicketVerificationStatus =
+  'valid' | 'already_checked_in' | 'cancelled';
+
+export interface VerifiedTicketBookingDetails {
+  bookingId: string;
+  eventId: string;
+  eventCode: string;
+  eventName: string;
+  venue: string;
+  eventStart: string;
+  attendeeName: string;
+  attendeeEmail: string;
+  ticketClassId: string | null;
+  ticketClassName: string;
+  tickets: number;
+  totalPrice: number;
+  currency: CurrencyCode;
+  status: BookingStatus;
+  checkInStatus: CheckInStatus;
+  checkedInAt: string | null;
+  checkedInBy: string | null;
+  bookedAt: string;
+}
+
+export interface TicketVerificationResponseData {
+  verificationStatus: TicketVerificationStatus;
+  canCheckIn: boolean;
+  message: string;
+  booking: VerifiedTicketBookingDetails;
+}
+
+export interface CheckInResponseData {
+  booking: VerifiedTicketBookingDetails;
+  message: string;
 }

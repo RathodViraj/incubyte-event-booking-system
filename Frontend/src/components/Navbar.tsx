@@ -14,14 +14,19 @@ function navLinkClass({ isActive }: { isActive: boolean }): string {
 }
 
 export function Navbar() {
-  const { user, isAuthenticated, isAdmin, logout } = useAuth();
+  const { user, isAuthenticated, isAdmin, isStaff, logout } = useAuth();
   const navigate = useNavigate();
   const [mobileOpen, setMobileOpen] = useState(false);
 
   const handleLogout = () => {
+    const loginDestination = isStaff
+      ? '/staff/login'
+      : isAdmin
+        ? '/admin/login'
+        : '/login';
     logout();
     setMobileOpen(false);
-    navigate('/login');
+    navigate(loginDestination);
   };
 
   return (
@@ -34,10 +39,12 @@ export function Navbar() {
             aria-label="Primary navigation"
             className="hidden items-center gap-1 md:flex"
           >
-            <NavLink to="/events" className={navLinkClass}>
-              Events
-            </NavLink>
-            {isAuthenticated && !isAdmin && (
+            {!isStaff && (
+              <NavLink to="/events" className={navLinkClass}>
+                Events
+              </NavLink>
+            )}
+            {isAuthenticated && !isAdmin && !isStaff && (
               <NavLink to="/bookings" className={navLinkClass}>
                 My Bookings
               </NavLink>
@@ -45,6 +52,11 @@ export function Navbar() {
             {isAdmin && (
               <NavLink to="/admin" className={navLinkClass}>
                 Admin Studio
+              </NavLink>
+            )}
+            {isStaff && (
+              <NavLink to="/staff" className={navLinkClass}>
+                Staff Check-In
               </NavLink>
             )}
           </nav>
@@ -118,14 +130,16 @@ export function Navbar() {
       {mobileOpen && (
         <div className="border-t border-[var(--border-hairline)] bg-[var(--surface-elevated)] px-4 py-4 md:hidden">
           <nav aria-label="Mobile navigation" className="flex flex-col gap-1.5">
-            <NavLink
-              to="/events"
-              onClick={() => setMobileOpen(false)}
-              className={navLinkClass}
-            >
-              Events
-            </NavLink>
-            {isAuthenticated && !isAdmin && (
+            {!isStaff && (
+              <NavLink
+                to="/events"
+                onClick={() => setMobileOpen(false)}
+                className={navLinkClass}
+              >
+                Events
+              </NavLink>
+            )}
+            {isAuthenticated && !isAdmin && !isStaff && (
               <NavLink
                 to="/bookings"
                 onClick={() => setMobileOpen(false)}
@@ -141,6 +155,15 @@ export function Navbar() {
                 className={navLinkClass}
               >
                 Admin Studio
+              </NavLink>
+            )}
+            {isStaff && (
+              <NavLink
+                to="/staff"
+                onClick={() => setMobileOpen(false)}
+                className={navLinkClass}
+              >
+                Staff Check-In
               </NavLink>
             )}
           </nav>
