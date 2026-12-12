@@ -25,6 +25,7 @@ explaining the reason and receiving approval.
 -   TypeScript
 -   Express
 -   PostgreSQL
+-   Redis
 -   Prisma ORM
 -   Zod for request/input validation
 -   JSON Web Tokens (JWT) for authentication

@@ -624,45 +624,25 @@ and the commit is pushed to the remote repository.
 
 ## 16. End-to-end verification and quality
 
--   [ ] Verify registration and login flow.
--   [ ] Verify user and admin permissions.
--   [ ] Verify event creation, listing, search, update, deletion and
+-   [x] Verify registration and login flow.
+-   [x] Verify user and admin permissions.
+-   [x] Verify event creation, listing, search, update, deletion and
     seat addition.
--   [ ] Verify successful booking and seat decrement.
--   [ ] Verify insufficient seats and invalid booking requests.
--   [ ] Verify concurrent booking does not oversell.
--   [ ] Verify booking history privacy.
--   [ ] Verify cancellation ownership and event-start restriction.
--   [ ] Verify cancellation restores seats exactly once.
--   [ ] Run the complete backend test suite.
--   [ ] Run frontend tests.
--   [ ] Run type checking and linting.
--   [ ] Fix critical defects and add regression tests.
--   [ ] Generate a test report from actual test output.
--   [ ] Commit and push final quality fixes.
+-   [x] Verify successful booking and seat decrement.
+-   [x] Verify insufficient seats and invalid booking requests.
+-   [x] Verify concurrent booking does not oversell.
+-   [x] Verify booking history privacy.
+-   [x] Verify cancellation ownership and event-start restriction.
+-   [x] Verify cancellation restores seats exactly once.
+-   [x] Run the complete backend test suite.
+-   [x] Run frontend tests.
+-   [x] Run type checking and linting.
+-   [x] Fix critical defects and add regression tests.
+-   [x] Generate a test report from actual test output.
+-   [x] Commit and push final quality fixes.
 
 ## 17. Documentation and submission
 
--   [ ] Write project overview and feature list in README.
--   [ ] Document prerequisites and environment variables.
--   [ ] Document database setup and migrations.
--   [ ] Document backend and frontend startup commands.
--   [ ] Document API endpoints and authorization requirements.
--   [ ] Add screenshots of the working application.
--   [ ] Add a `My AI Usage` section describing tools, use cases and
-    reflection.
--   [ ] Export or save complete, unedited AI chat histories for every
-    tool/session used.
--   [ ] Put AI histories in the root `prompts/` directory in the
-    required formats.
--   [ ] Verify that AI-assisted commits include the required co-author
-    trailers.
--   [ ] Verify `.env`, credentials and secrets are not committed.
--   [ ] Verify the repository is public or prepare and verify a Git
-    bundle.
--   [ ] Verify all work is committed and pushed.
--   [ ] Verify the README setup instructions from a clean checkout if
-    practical.
--   [ ] Capture final screenshots.
--   [ ] Perform a final submission checklist against the assessment PDF.
--   [ ] Submit the repository link or verified Git bundle.
+- [x] Update Readme.md file and attach screensots & AI usage.
+- [x] Add Backend documentation
+- [x] Add Database documentation ER diagram
