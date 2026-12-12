@@ -166,4 +166,101 @@ describe('EventTicketCard', () => {
     expect(screen.getByText(/low seats/i)).toBeInTheDocument();
     expect(screen.getByText(/6 seats left/i)).toBeInTheDocument();
   });
+
+  it('displays event description and Hype button state transitions cleanly', async () => {
+    const user = userEvent.setup();
+    const onHype = vi.fn().mockResolvedValue(undefined);
+
+    const { rerender } = render(
+      <EventTicketCard
+        event={{
+          ...baseUpcomingEvent,
+          description: 'Acoustic ensemble in a brutalist hall.',
+          hypeCount: 12,
+          hasHyped: false,
+        }}
+        nowMs={Date.parse('2026-12-11T12:00:00.000Z')}
+        onHype={onHype}
+      />
+    );
+
+    expect(
+      screen.getByText(/acoustic ensemble in a brutalist hall\./i)
+    ).toBeInTheDocument();
+    const hypeButton = screen.getByRole('button', { name: /hype/i });
+    expect(hypeButton).toBeEnabled();
+    expect(screen.getByText('12')).toBeInTheDocument();
+
+    await user.click(hypeButton);
+    expect(onHype).toHaveBeenCalledWith(
+      expect.objectContaining({ id: 'evt-1' })
+    );
+
+    rerender(
+      <EventTicketCard
+        event={{
+          ...baseUpcomingEvent,
+          description: 'Acoustic ensemble in a brutalist hall.',
+          hypeCount: 13,
+          hasHyped: true,
+        }}
+        nowMs={Date.parse('2026-12-11T12:00:00.000Z')}
+        onHype={onHype}
+      />
+    );
+
+    const hypedButton = screen.getByRole('button', { name: /hyped/i });
+    expect(hypedButton).toBeDisabled();
+    expect(screen.getByText('13')).toBeInTheDocument();
+  });
+
+  it('shows normal (<50%), Amber 50% indicator, and Red 90% indicator priority on booking button', () => {
+    const { rerender } = render(
+      <EventTicketCard
+        event={{ ...baseUpcomingEvent, bookingPercentage: 25 }}
+        nowMs={Date.parse('2026-12-11T12:00:00.000Z')}
+      />
+    );
+
+    expect(screen.getByText(/25% booked/i)).toBeInTheDocument();
+    expect(
+      screen.queryByText(/half the tickets are already booked!/i)
+    ).not.toBeInTheDocument();
+    expect(
+      screen.queryByText(/almost sold out! book now\./i)
+    ).not.toBeInTheDocument();
+
+    rerender(
+      <EventTicketCard
+        event={{ ...baseUpcomingEvent, bookingPercentage: 50 }}
+        nowMs={Date.parse('2026-12-11T12:00:00.000Z')}
+      />
+    );
+
+    expect(screen.getByText(/50% booked/i)).toBeInTheDocument();
+    expect(
+      screen.getByText(/half the tickets are already booked!/i)
+    ).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /reserve pass/i })).toHaveClass(
+      'bg-amber-500'
+    );
+
+    rerender(
+      <EventTicketCard
+        event={{ ...baseUpcomingEvent, bookingPercentage: 92 }}
+        nowMs={Date.parse('2026-12-11T12:00:00.000Z')}
+      />
+    );
+
+    expect(screen.getByText(/92% booked/i)).toBeInTheDocument();
+    expect(
+      screen.getByText(/almost sold out! book now\./i)
+    ).toBeInTheDocument();
+    expect(
+      screen.queryByText(/half the tickets are already booked!/i)
+    ).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /reserve pass/i })).toHaveClass(
+      'bg-rose-600'
+    );
+  });
 });

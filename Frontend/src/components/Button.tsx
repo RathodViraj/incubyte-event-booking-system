@@ -1,7 +1,7 @@
 import type { ButtonHTMLAttributes, ReactNode } from 'react';
 import { ArrowRightIcon } from './Icons';
 
-type ButtonVariant = 'primary' | 'secondary' | 'ghost';
+type ButtonVariant = 'primary' | 'secondary' | 'ghost' | 'warning' | 'danger';
 
 interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
   variant?: ButtonVariant;
@@ -28,6 +28,10 @@ export function Button({
       'bg-[var(--surface-elevated)] hover:bg-[var(--surface-subtle)] text-[var(--ink-primary)] border border-[var(--border-strong)]',
     ghost:
       'bg-transparent hover:bg-[var(--surface-subtle)] text-[var(--ink-muted)] hover:text-[var(--ink-primary)] border border-transparent',
+    warning:
+      'bg-amber-500 hover:bg-amber-600 text-slate-950 border border-amber-400/50 shadow-[0_10px_24px_-10px_rgba(245,158,11,0.5)]',
+    danger:
+      'bg-rose-600 hover:bg-rose-700 text-white border border-rose-500/40 shadow-[0_10px_24px_-10px_rgba(225,29,72,0.5)]',
   };
 
   const isDisabled = Boolean(disabled || isLoading);

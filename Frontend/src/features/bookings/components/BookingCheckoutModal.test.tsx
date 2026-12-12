@@ -174,4 +174,37 @@ describe('BookingCheckoutModal', () => {
       await screen.findByText(/requested tickets exceed available seats/i)
     ).toBeInTheDocument();
   });
+
+  it('displays overall bookingPercentage and 50%/90% indicator consistently regardless of ticket class', async () => {
+    const user = userEvent.setup();
+    render(
+      <MemoryRouter>
+        <BookingCheckoutModal
+          event={{
+            ...sampleEvent,
+            bookingPercentage: 55,
+            bookedTickets: 55,
+            totalCapacity: 100,
+          }}
+          onBooked={vi.fn()}
+          onClose={vi.fn()}
+        />
+      </MemoryRouter>
+    );
+
+    expect(screen.getByText(/55% booked/i)).toBeInTheDocument();
+    expect(
+      screen.getByText(/half the tickets are already booked!/i)
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole('button', { name: /confirm 1 ticket/i })
+    ).toHaveClass('bg-amber-500');
+
+    // Switching selected ticket class must keep the same overall percentage indicator
+    await user.click(screen.getByRole('radio', { name: /vip/i }));
+    expect(screen.getByText(/55% booked/i)).toBeInTheDocument();
+    expect(
+      screen.getByText(/half the tickets are already booked!/i)
+    ).toBeInTheDocument();
+  });
 });

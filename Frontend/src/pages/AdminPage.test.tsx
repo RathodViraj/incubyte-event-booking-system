@@ -323,4 +323,52 @@ describe('AdminPage', () => {
     });
     expect(screen.queryByText('Systems Craft Summit')).not.toBeInTheDocument();
   });
+
+  it('supports optional description with live 0/500 character counter during create and edit', async () => {
+    const user = userEvent.setup();
+    vi.spyOn(eventsApi, 'listUpcoming').mockResolvedValue({
+      events: [{ ...sampleEvent, description: 'Initial overview.' }],
+      pagination: {
+        page: 1,
+        limit: 10,
+        totalItems: 1,
+        totalPages: 1,
+        hasNextPage: false,
+        hasPrevPage: false,
+      },
+    });
+    const updateSpy = vi.spyOn(eventsApi, 'updateEvent').mockResolvedValue({
+      ...sampleEvent,
+      description: 'Updated overview text.',
+    });
+
+    renderAdminPage();
+    await screen.findByText('Systems Craft Summit');
+
+    // Check Create modal counter (0/500)
+    await user.click(screen.getByRole('button', { name: /\+ create event/i }));
+    expect(screen.getByText('0/500')).toBeInTheDocument();
+    const createDesc = screen.getByLabelText(/description/i);
+    await user.type(createDesc, 'Live sets');
+    expect(screen.getByText('9/500')).toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: /close event form/i }));
+
+    // Check Edit modal prefill & submit
+    await user.click(screen.getByRole('button', { name: /^edit$/i }));
+    const editDesc = screen.getByLabelText(/description/i);
+    expect(editDesc).toHaveValue('Initial overview.');
+    expect(screen.getByText('17/500')).toBeInTheDocument();
+
+    await user.clear(editDesc);
+    await user.type(editDesc, 'Updated overview text.');
+    await user.click(screen.getByRole('button', { name: /save changes/i }));
+
+    await waitFor(() => {
+      expect(updateSpy).toHaveBeenCalledWith(
+        'evt-1',
+        expect.objectContaining({ description: 'Updated overview text.' })
+      );
+    });
+  });
 });

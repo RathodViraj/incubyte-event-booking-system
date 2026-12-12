@@ -16,6 +16,10 @@ import {
   MIN_TICKETS_PER_BOOKING,
   validateTicketQuantity,
 } from '../bookingValidation';
+import {
+  getBookingUrgencyState,
+  resolveEventBookingPercentage,
+} from '../../events/bookingPopularity';
 
 interface BookingCheckoutModalProps {
   event: EventItem;
@@ -96,6 +100,8 @@ export function BookingCheckoutModal({
       ? numericQty
       : 0;
   const gstRate = event.gstRate ?? 0;
+  const bookingPercentage = resolveEventBookingPercentage(event);
+  const urgency = getBookingUrgencyState(bookingPercentage);
   const pricing = calculateInrPricing({
     unitPrice: selectedClass.price,
     tickets: validDisplayQty,
@@ -307,9 +313,33 @@ export function BookingCheckoutModal({
 
             {/* Ticket Class Selector */}
             <div className="space-y-2">
-              <p className="font-mono text-[10px] font-semibold uppercase tracking-[0.16em] text-[var(--ink-muted)]">
-                Select Ticket Class
-              </p>
+              <div className="flex items-center justify-between gap-2">
+                <p className="font-mono text-[10px] font-semibold uppercase tracking-[0.16em] text-[var(--ink-muted)]">
+                  Select Ticket Class
+                </p>
+                <span
+                  className={`font-mono text-[11px] font-semibold ${
+                    urgency.level === 'critical'
+                      ? 'text-rose-600 dark:text-rose-400'
+                      : urgency.level === 'warning'
+                        ? 'text-amber-700 dark:text-amber-300'
+                        : 'text-[var(--ink-subtle)]'
+                  }`}
+                >
+                  {bookingPercentage}% booked overall
+                </span>
+              </div>
+              {urgency.message && (
+                <p
+                  className={`rounded-xl border px-3 py-2 text-xs font-semibold ${
+                    urgency.level === 'critical'
+                      ? 'border-rose-500/35 bg-rose-500/10 text-rose-700 dark:text-rose-300'
+                      : 'border-amber-500/40 bg-amber-500/12 text-amber-800 dark:text-amber-300'
+                  }`}
+                >
+                  {urgency.message}
+                </p>
+              )}
               <div
                 role="radiogroup"
                 aria-label="Ticket Class"
@@ -450,6 +480,7 @@ export function BookingCheckoutModal({
               </Button>
               <Button
                 type="submit"
+                variant={urgency.buttonVariant}
                 isLoading={isSubmitting}
                 loadingLabel="Locking Seats..."
                 showArrow

@@ -7,7 +7,11 @@ import type {
   EventItem,
   EventResponseData,
   EventSearchFilters,
+  EventSortBy,
   EventsListResponseData,
+  HypeEventResponseData,
+  HypedEventsListResponseData,
+  HypeInterval,
   ReplaceEventImageResponseData,
   UpdateEventRequest,
 } from '../types/api';
@@ -19,6 +23,8 @@ export const DEFAULT_EVENTS_LIMIT = 10;
 export interface EventsPaginationOptions {
   page?: number;
   limit?: number;
+  sortBy?: EventSortBy;
+  hypeInterval?: HypeInterval;
   signal?: AbortSignal;
 }
 
@@ -54,6 +60,12 @@ function appendPaginationParams(
   const limit = options?.limit ?? DEFAULT_EVENTS_LIMIT;
   params.set('page', String(page));
   params.set('limit', String(limit));
+  if (options?.sortBy === 'most_hyped') {
+    params.set('sortBy', 'most_hyped');
+  }
+  if (options?.hypeInterval) {
+    params.set('hypeInterval', options.hypeInterval);
+  }
 }
 
 function buildEventMultipartBody(
@@ -65,6 +77,9 @@ function buildEventMultipartBody(
   formData.append('name', payload.name);
   formData.append('venue', payload.venue);
   formData.append('category', payload.category);
+  if (payload.description !== undefined && payload.description !== null) {
+    formData.append('description', payload.description);
+  }
   formData.append('eventStart', payload.eventStart);
 
   if (payload.googleMapsUrl) {
@@ -120,6 +135,34 @@ export const eventsApi = {
         signal: options.signal,
       }
     );
+  },
+
+  async getEventById(
+    eventId: string,
+    signal?: AbortSignal
+  ): Promise<EventItem> {
+    const data = await apiRequest<EventResponseData>(`/events/${eventId}`, {
+      method: 'GET',
+      signal,
+    });
+    return data.event;
+  },
+
+  hypeEvent(eventId: string): Promise<HypeEventResponseData> {
+    return apiRequest<HypeEventResponseData>(`/events/${eventId}/hype`, {
+      method: 'POST',
+    });
+  },
+
+  async getMyHypedEvents(signal?: AbortSignal): Promise<EventItem[]> {
+    const data = await apiRequest<HypedEventsListResponseData>(
+      '/events/hyped/me',
+      {
+        method: 'GET',
+        signal,
+      }
+    );
+    return data.events;
   },
 
   async createEvent(

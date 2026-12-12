@@ -418,42 +418,42 @@ and the commit is pushed to the remote repository.
 
 ### Frontend
 
-- [ ] Add an optional description field to the admin event creation form.
-- [ ] Add description editing to the event update form.
-- [ ] Display a character counter (0/500) while entering the description.
-- [ ] Display the event description on the event details/booking card.
-- [ ] Add a Hype button to event cards/details.
-- [ ] Display the total hype count alongside the Hype button.
-- [ ] Allow users to hype an event only once.
-- [ ] Change the Hype button state after successful submission (e.g. "Hyp​ed").
-- [ ] Disable the Hype button after the user has hyped the event.
-- [ ] Show an appropriate message if the user tries to hype an event again.
-- [ ] An user can only see own past hyped events
-- [ ] Prevent an user to fetch another user hyped events
-- [ ] Add a "Most Hyped" sorting/filter option to the event listing.
-- [ ] Allow users to select the hype ranking interval:
+- [x] Add an optional description field to the admin event creation form.
+- [x] Add description editing to the event update form.
+- [x] Display a character counter (0/500) while entering the description.
+- [x] Display the event description on the event details/booking card.
+- [x] Add a Hype button to event cards/details.
+- [x] Display the total hype count alongside the Hype button.
+- [x] Allow users to hype an event only once.
+- [x] Change the Hype button state after successful submission (e.g. "Hyped").
+- [x] Disable the Hype button after the user has hyped the event.
+- [x] Show an appropriate message if the user tries to hype an event again.
+- [x] An user can only see own past hyped events
+- [x] Prevent an user to fetch another user hyped events
+- [x] Add a "Most Hyped" sorting/filter option to the event listing.
+- [x] Allow users to select the hype ranking interval:
   - Last 24 hours.
   - Last 3 days.
   - Last 7 days.
-- [ ] Display events according to the selected hype interval.
-- [ ] Display the overall booking percentage on event cards/details.
-- [ ] Update the booking button appearance based on overall booking percentage across all ticket classes.
-- [ ] When booking reaches 50% capacity:
+- [x] Display events according to the selected hype interval.
+- [x] Display the overall booking percentage on event cards/details.
+- [x] Update the booking button appearance based on overall booking percentage across all ticket classes.
+- [x] When booking reaches 50% capacity:
   - Show message: **"Half the tickets are already booked!"**
   - Change the booking button color to **Amber/Orange**.
-- [ ] When booking reaches 90% capacity:
+- [x] When booking reaches 90% capacity:
   - Show message: **"Almost sold out! Book now."**
   - Change the booking button color to **Red**.
-- [ ] Keep the normal booking button appearance when booking is below 50%.
-- [ ] Ensure the 90% state takes priority over the 50% state.
-- [ ] Ensure the booking percentage and button state update after booking or cancellation.
-- [ ] Display the booking percentage consistently regardless of the selected ticket class.
-- [ ] Test description input and character counter.
-- [ ] Test hype button states and duplicate submission handling.
-- [ ] Test Most Hyped filtering and all three time intervals.
-- [ ] Test booking percentage display across multiple ticket classes.
-- [ ] Test the 50% and 90% booking indicators and their colors.
-- [ ] Run tests, review changes, commit and push the frontend module.
+- [x] Keep the normal booking button appearance when booking is below 50%.
+- [x] Ensure the 90% state takes priority over the 50% state.
+- [x] Ensure the booking percentage and button state update after booking or cancellation.
+- [x] Display the booking percentage consistently regardless of the selected ticket class.
+- [x] Test description input and character counter.
+- [x] Test hype button states and duplicate submission handling.
+- [x] Test Most Hyped filtering and all three time intervals.
+- [x] Test booking percentage display across multiple ticket classes.
+- [x] Test the 50% and 90% booking indicators and their colors.
+- [x] Run tests, review changes, commit and push the frontend module.
 
 ## 15. Event Staff, Ticket Check-In, Feedback and Customer Support
 

@@ -1,5 +1,7 @@
 export type UserRole = 'user' | 'admin';
 export type CurrencyCode = 'INR';
+export type EventSortBy = 'date' | 'most_hyped';
+export type HypeInterval = '24h' | '3d' | '7d';
 
 export interface User {
   id: string;
@@ -34,6 +36,7 @@ export interface EventItem {
   name: string;
   venue: string;
   category: string;
+  description?: string | null;
   eventStart: string;
   googleMapsUrl?: string | null;
   gstRate?: number;
@@ -41,8 +44,29 @@ export interface EventItem {
   ticketPrice: number;
   availableSeats: number;
   ticketClasses?: TicketClassItem[];
+  hypeCount?: number;
+  intervalHypeCount?: number;
+  hasHyped?: boolean;
+  bookedTickets?: number;
+  totalCapacity?: number;
+  bookingPercentage?: number;
   createdAt: string;
   updatedAt: string;
+}
+
+export interface HypeEventResponseData {
+  hype: {
+    id: string;
+    eventId: string;
+    userId: string;
+    createdAt: string;
+  };
+  hypeCount: number;
+  hasHyped: boolean;
+}
+
+export interface HypedEventsListResponseData {
+  events: EventItem[];
 }
 
 export type BookingStatus = 'confirmed' | 'cancelled';
@@ -208,6 +232,7 @@ export interface CreateEventRequest {
   name: string;
   venue: string;
   category: string;
+  description?: string | null;
   eventStart: string;
   googleMapsUrl?: string | null;
   gstRate?: number;

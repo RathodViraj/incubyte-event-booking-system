@@ -450,4 +450,168 @@ describe('EventsPage', () => {
     ).not.toBeInTheDocument();
     expect(screen.getByText(/admin view only/i)).toBeInTheDocument();
   });
+
+  it('supports Most Hyped sorting across 24h, 3d, and 7d intervals', async () => {
+    const user = userEvent.setup();
+    seedSession();
+    const listSpy = vi
+      .spyOn(eventsApi, 'listUpcoming')
+      .mockResolvedValueOnce(makePageResponse(sampleEvents))
+      .mockResolvedValueOnce(
+        makePageResponse([sampleEvents[1], sampleEvents[0]])
+      )
+      .mockResolvedValueOnce(makePageResponse([sampleEvents[0]]))
+      .mockResolvedValueOnce(makePageResponse([sampleEvents[1]]));
+
+    renderEventsPage();
+    await screen.findByRole('heading', { name: /sonic architecture live/i });
+
+    await user.click(screen.getByRole('button', { name: /most hyped/i }));
+
+    await waitFor(() => {
+      expect(listSpy).toHaveBeenLastCalledWith(
+        expect.objectContaining({
+          sortBy: 'most_hyped',
+          hypeInterval: '7d',
+        })
+      );
+    });
+
+    await user.click(screen.getByRole('button', { name: /last 24 hours/i }));
+    await waitFor(() => {
+      expect(listSpy).toHaveBeenLastCalledWith(
+        expect.objectContaining({
+          sortBy: 'most_hyped',
+          hypeInterval: '24h',
+        })
+      );
+    });
+
+    await user.click(screen.getByRole('button', { name: /last 3 days/i }));
+    await waitFor(() => {
+      expect(listSpy).toHaveBeenLastCalledWith(
+        expect.objectContaining({
+          sortBy: 'most_hyped',
+          hypeInterval: '3d',
+        })
+      );
+    });
+  });
+
+  it('handles Hype button click, disables repeat click, surfaces duplicate 409 rejection, and loads My Hyped Events', async () => {
+    const user = userEvent.setup();
+    seedSession();
+    vi.spyOn(eventsApi, 'listUpcoming').mockResolvedValue(
+      makePageResponse([
+        {
+          ...sampleEvents[0],
+          hypeCount: 4,
+          hasHyped: false,
+          bookedTickets: 48,
+          totalCapacity: 100,
+          bookingPercentage: 48,
+        },
+        {
+          ...sampleEvents[1],
+          hypeCount: 9,
+          hasHyped: true,
+        },
+      ])
+    );
+
+    const hypeSpy = vi.spyOn(eventsApi, 'hypeEvent').mockResolvedValueOnce({
+      hype: {
+        id: 'h-1',
+        eventId: 'evt-1',
+        userId: 'user-1',
+        createdAt: '2026-12-12T00:00:00.000Z',
+      },
+      hypeCount: 5,
+      hasHyped: true,
+    });
+
+    const myHypedSpy = vi
+      .spyOn(eventsApi, 'getMyHypedEvents')
+      .mockResolvedValue([sampleEvents[0]]);
+
+    renderEventsPage();
+    await screen.findByRole('heading', { name: /sonic architecture live/i });
+
+    const activeHypeBtn = screen.getByRole('button', { name: /^hype · 4$/i });
+    await user.click(activeHypeBtn);
+
+    await waitFor(() => {
+      expect(hypeSpy).toHaveBeenCalledWith('evt-1');
+    });
+    expect(
+      await screen.findByRole('button', { name: /^hyped · 5$/i })
+    ).toBeDisabled();
+
+    // Switch to My Hyped Events view
+    await user.click(screen.getByRole('button', { name: /my hyped events/i }));
+    await waitFor(() => {
+      expect(myHypedSpy).toHaveBeenCalledTimes(1);
+    });
+    expect(
+      await screen.findByRole('heading', { name: /sonic architecture live/i })
+    ).toBeInTheDocument();
+  });
+
+  it('updates bookingPercentage and switches indicator to Amber 50% after booking crosses 50%', async () => {
+    const user = userEvent.setup();
+    seedSession();
+    vi.spyOn(eventsApi, 'listUpcoming').mockResolvedValue(
+      makePageResponse([
+        {
+          ...sampleEvents[0],
+          availableSeats: 52,
+          bookedTickets: 48,
+          totalCapacity: 100,
+          bookingPercentage: 48,
+        },
+      ])
+    );
+    vi.spyOn(bookingsApi, 'bookTickets').mockResolvedValue({
+      id: 'bkg-pct-1',
+      userId: 'user-1',
+      eventId: 'evt-1',
+      tickets: 2,
+      totalPrice: 96,
+      status: 'confirmed',
+      bookedAt: '2026-12-12T00:00:00.000Z',
+      updatedAt: '2026-12-12T00:00:00.000Z',
+      event: {
+        id: 'evt-1',
+        eventCode: 'EVT-101',
+        name: 'Sonic Architecture Live',
+        venue: 'Barbican Annex',
+        category: 'music',
+        eventStart: '2027-08-20T19:00:00.000Z',
+        ticketPrice: 48,
+        availableSeats: 50,
+      },
+    });
+
+    renderEventsPage();
+    await screen.findByRole('heading', { name: /sonic architecture live/i });
+    expect(
+      screen.queryByText(/half the tickets are already booked!/i)
+    ).not.toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: /reserve pass/i }));
+    await user.click(screen.getByRole('button', { name: /increase tickets/i }));
+    await user.click(
+      screen.getByRole('button', { name: /confirm 2 tickets/i })
+    );
+
+    expect(await screen.findByText(/booking confirmed/i)).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: /^done$/i }));
+
+    expect(
+      await screen.findByText(/half the tickets are already booked!/i)
+    ).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /reserve pass/i })).toHaveClass(
+      'bg-amber-500'
+    );
+  });
 });

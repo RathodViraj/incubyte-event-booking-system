@@ -314,4 +314,97 @@ describe('eventsApi', () => {
     expect(imgRes.images).toEqual([sampleImage]);
     expect(fetchMock.mock.calls[1][0]).toMatch(/\/events\/evt-9\/images$/);
   });
+
+  it('supports most_hyped sorting with intervals, POST /events/:id/hype, GET /events/hyped/me, and GET /events/:id', async () => {
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValueOnce({
+        ok: true,
+        status: 200,
+        json: async () => ({
+          success: true,
+          data: {
+            events: [],
+            pagination: {
+              page: 1,
+              limit: 10,
+              totalItems: 0,
+              totalPages: 0,
+              hasNextPage: false,
+              hasPrevPage: false,
+            },
+          },
+        }),
+      })
+      .mockResolvedValueOnce({
+        ok: true,
+        status: 200,
+        json: async () => ({
+          success: true,
+          data: {
+            events: [],
+            pagination: {
+              page: 1,
+              limit: 10,
+              totalItems: 0,
+              totalPages: 0,
+              hasNextPage: false,
+              hasPrevPage: false,
+            },
+          },
+        }),
+      })
+      .mockResolvedValueOnce({
+        ok: true,
+        status: 201,
+        json: async () => ({
+          success: true,
+          data: {
+            hype: {
+              id: 'hype-1',
+              eventId: 'evt-1',
+              userId: 'user-1',
+              createdAt: '2026-12-12T00:00:00.000Z',
+            },
+            hypeCount: 14,
+            hasHyped: true,
+          },
+        }),
+      })
+      .mockResolvedValueOnce({
+        ok: true,
+        status: 200,
+        json: async () => ({
+          success: true,
+          data: { events: [] },
+        }),
+      });
+    vi.stubGlobal('fetch', fetchMock);
+
+    await eventsApi.listUpcoming({
+      page: 1,
+      limit: 10,
+      sortBy: 'most_hyped',
+      hypeInterval: '24h',
+    });
+    expect(fetchMock.mock.calls[0][0]).toContain('sortBy=most_hyped');
+    expect(fetchMock.mock.calls[0][0]).toContain('hypeInterval=24h');
+
+    await eventsApi.search(
+      { name: 'Rock' },
+      { page: 1, limit: 10, sortBy: 'most_hyped', hypeInterval: '3d' }
+    );
+    expect(fetchMock.mock.calls[1][0]).toContain('/events/search?');
+    expect(fetchMock.mock.calls[1][0]).toContain('sortBy=most_hyped');
+    expect(fetchMock.mock.calls[1][0]).toContain('hypeInterval=3d');
+
+    const hypeResult = await eventsApi.hypeEvent('evt-1');
+    expect(hypeResult).toMatchObject({ hypeCount: 14, hasHyped: true });
+    expect(fetchMock.mock.calls[2][0]).toMatch(/\/events\/evt-1\/hype$/);
+    expect(fetchMock.mock.calls[2][1].method).toBe('POST');
+
+    const myHyped = await eventsApi.getMyHypedEvents();
+    expect(myHyped).toEqual([]);
+    expect(fetchMock.mock.calls[3][0]).toMatch(/\/events\/hyped\/me$/);
+  });
 });

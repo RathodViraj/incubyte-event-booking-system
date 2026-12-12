@@ -6,6 +6,7 @@ import { CloseIcon } from '../../../components/Icons';
 import type { EventItem } from '../../../types/api';
 import { AdminEventImagesSection } from './AdminEventImagesSection';
 import {
+  MAX_EVENT_DESCRIPTION_LENGTH,
   MAX_TICKET_CLASSES,
   MIN_TICKET_CLASSES,
   toLocalDateTimeInputValue,
@@ -29,6 +30,7 @@ function getInitialValues(initialEvent?: EventItem): AdminEventFormValues {
       name: '',
       venue: '',
       category: '',
+      description: '',
       eventStart: '',
       googleMapsUrl: '',
       gstRate: '0',
@@ -57,6 +59,7 @@ function getInitialValues(initialEvent?: EventItem): AdminEventFormValues {
     name: initialEvent.name,
     venue: initialEvent.venue,
     category: initialEvent.category,
+    description: initialEvent.description ?? '',
     eventStart: toLocalDateTimeInputValue(initialEvent.eventStart),
     googleMapsUrl: initialEvent.googleMapsUrl ?? '',
     gstRate: String(initialEvent.gstRate ?? 0),
@@ -181,6 +184,7 @@ export function AdminEventFormModal({
       name: values.name.trim(),
       venue: values.venue.trim(),
       category: values.category.trim(),
+      description: (values.description ?? '').trim() || null,
       eventStart: new Date(values.eventStart).toISOString(),
       googleMapsUrl: trimmedMapUrl || null,
       gstRate,
@@ -319,6 +323,41 @@ export function AdminEventFormModal({
             {errors.name && (
               <p className="mt-1 text-xs text-rose-600 dark:text-rose-400">
                 {errors.name}
+              </p>
+            )}
+          </div>
+
+          <div>
+            <div className="flex items-center justify-between gap-2">
+              <label
+                htmlFor="admin-event-description"
+                className="block font-mono text-[10px] font-semibold uppercase tracking-[0.16em] text-[var(--ink-muted)]"
+              >
+                Description (Optional)
+              </label>
+              <span
+                className={`font-mono text-[11px] font-medium ${
+                  (values.description ?? '').length >
+                  MAX_EVENT_DESCRIPTION_LENGTH
+                    ? 'text-rose-600 dark:text-rose-400'
+                    : 'text-[var(--ink-subtle)]'
+                }`}
+              >
+                {(values.description ?? '').length}/
+                {MAX_EVENT_DESCRIPTION_LENGTH}
+              </span>
+            </div>
+            <textarea
+              id="admin-event-description"
+              rows={3}
+              value={values.description ?? ''}
+              onChange={(e) => updateField('description', e.target.value)}
+              placeholder="Share event highlights, guest lineup, or entry notes (up to 500 characters)..."
+              className="mt-1.5 w-full rounded-xl border border-[var(--border-strong)] bg-[var(--surface-canvas)] px-3.5 py-2.5 text-sm text-[var(--ink-primary)] focus:border-[var(--accent)] focus:outline-none"
+            />
+            {errors.description && (
+              <p className="mt-1 text-xs text-rose-600 dark:text-rose-400">
+                {errors.description}
               </p>
             )}
           </div>

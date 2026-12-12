@@ -103,4 +103,43 @@ describe('adminEventValidation', () => {
     expect(validateAddSeats('3.5')).toMatch(/whole number/i);
     expect(validateAddSeats('')).toMatch(/whole number/i);
   });
+
+  it('validates optional description up to 500 characters', () => {
+    expect(
+      validateAdminEventForm(
+        {
+          eventCode: 'CONF-2027',
+          name: 'Systems Summit',
+          venue: 'Foundry Hall',
+          category: 'conference',
+          description: 'A'.repeat(500),
+          eventStart: futureLocalInput,
+          googleMapsUrl: '',
+          gstRate: '18',
+          ticketClasses: [
+            { name: 'Standard', price: '499', availableSeats: '100' },
+          ],
+        },
+        fixedNowMs
+      )
+    ).toEqual({});
+
+    const overLimit = validateAdminEventForm(
+      {
+        eventCode: 'CONF-2027',
+        name: 'Systems Summit',
+        venue: 'Foundry Hall',
+        category: 'conference',
+        description: 'B'.repeat(501),
+        eventStart: futureLocalInput,
+        googleMapsUrl: '',
+        gstRate: '18',
+        ticketClasses: [
+          { name: 'Standard', price: '499', availableSeats: '100' },
+        ],
+      },
+      fixedNowMs
+    );
+    expect(overLimit.description).toMatch(/500 characters/i);
+  });
 });

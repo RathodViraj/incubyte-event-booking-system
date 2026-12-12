@@ -1,5 +1,6 @@
 export const MIN_TICKET_CLASSES = 1;
 export const MAX_TICKET_CLASSES = 10;
+export const MAX_EVENT_DESCRIPTION_LENGTH = 500;
 
 export interface AdminTicketClassFormValues {
   id?: string;
@@ -19,6 +20,7 @@ export interface AdminEventFormValues {
   name: string;
   venue: string;
   category: string;
+  description?: string;
   eventStart: string;
   googleMapsUrl: string;
   gstRate: string;
@@ -30,6 +32,7 @@ export interface AdminEventFormErrors {
   name?: string;
   venue?: string;
   category?: string;
+  description?: string;
   eventStart?: string;
   googleMapsUrl?: string;
   gstRate?: string;
@@ -98,6 +101,11 @@ export function validateAdminEventForm(
     errors.category = 'Category is required';
   } else if (category.length > 100) {
     errors.category = 'Category must be at most 100 characters';
+  }
+
+  const description = (values.description ?? '').trim();
+  if (description.length > MAX_EVENT_DESCRIPTION_LENGTH) {
+    errors.description = `Description must be at most ${MAX_EVENT_DESCRIPTION_LENGTH} characters`;
   }
 
   const startRaw = values.eventStart.trim();

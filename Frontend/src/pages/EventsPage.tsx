@@ -17,8 +17,18 @@ import type {
   Booking,
   EventItem,
   EventSearchFilters,
+  EventSortBy,
+  HypeInterval,
   PaginationMeta,
 } from '../types/api';
+
+type EventsViewMode = 'upcoming' | 'hyped';
+
+const HYPE_INTERVAL_OPTIONS: Array<{ id: HypeInterval; label: string }> = [
+  { id: '24h', label: 'Last 24 Hours' },
+  { id: '3d', label: 'Last 3 Days' },
+  { id: '7d', label: 'Last 7 Days' },
+];
 
 function mergeUniqueEvents(
   existing: EventItem[],
@@ -49,6 +59,14 @@ export function EventsPage() {
   const [appliedFilters, setAppliedFilters] =
     useState<EventSearchFilters>(EMPTY_EVENT_FILTERS);
   const [filterErrors, setFilterErrors] = useState<EventFilterErrors>({});
+  const [sortBy, setSortBy] = useState<EventSortBy>('date');
+  const [hypeInterval, setHypeInterval] = useState<HypeInterval>('7d');
+  const [viewMode, setViewMode] = useState<EventsViewMode>('upcoming');
+  const [hypedEvents, setHypedEvents] = useState<EventItem[]>([]);
+  const [isLoadingHyped, setIsLoadingHyped] = useState(false);
+  const [hypedError, setHypedError] = useState<string | null>(null);
+  const [hypingEventId, setHypingEventId] = useState<string | null>(null);
+  const [hypeFeedback, setHypeFeedback] = useState<string | null>(null);
   const [isLoading, setIsLoading] = useState(false);
   const [isLoadingMore, setIsLoadingMore] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
@@ -62,12 +80,16 @@ export function EventsPage() {
   const currentPageRef = useRef(1);
   const generationRef = useRef(0);
   const appliedFiltersRef = useRef<EventSearchFilters>(EMPTY_EVENT_FILTERS);
+  const sortByRef = useRef<EventSortBy>('date');
+  const hypeIntervalRef = useRef<HypeInterval>('7d');
 
   const fetchPage = useCallback(
     async (
       targetFilters: EventSearchFilters,
       page: number,
-      mode: 'replace' | 'append'
+      mode: 'replace' | 'append',
+      targetSortBy: EventSortBy = sortByRef.current,
+      targetHypeInterval: HypeInterval = hypeIntervalRef.current
     ) => {
       if (!isAuthenticated) {
         return;
@@ -83,6 +105,8 @@ export function EventsPage() {
         hasNextPageRef.current = false;
         currentPageRef.current = 1;
         appliedFiltersRef.current = targetFilters;
+        sortByRef.current = targetSortBy;
+        hypeIntervalRef.current = targetHypeInterval;
       }
 
       const requestGeneration = generationRef.current;
@@ -100,18 +124,19 @@ export function EventsPage() {
         setLoadMoreError(null);
       }
 
+      const queryOptions = {
+        page,
+        limit: DEFAULT_EVENTS_LIMIT,
+        ...(targetSortBy === 'most_hyped'
+          ? { sortBy: targetSortBy, hypeInterval: targetHypeInterval }
+          : {}),
+        signal: controller.signal,
+      };
+
       try {
         const result = hasActiveEventFilters(targetFilters)
-          ? await eventsApi.search(targetFilters, {
-              page,
-              limit: DEFAULT_EVENTS_LIMIT,
-              signal: controller.signal,
-            })
-          : await eventsApi.listUpcoming({
-              page,
-              limit: DEFAULT_EVENTS_LIMIT,
-              signal: controller.signal,
-            });
+          ? await eventsApi.search(targetFilters, queryOptions)
+          : await eventsApi.listUpcoming(queryOptions);
 
         if (requestGeneration !== generationRef.current) {
           return;
@@ -202,7 +227,9 @@ export function EventsPage() {
     void fetchPage(
       appliedFiltersRef.current,
       currentPageRef.current + 1,
-      'append'
+      'append',
+      sortByRef.current,
+      hypeIntervalRef.current
     );
   }, [isAuthenticated, fetchPage, loadMoreError]);
 
@@ -292,6 +319,84 @@ export function EventsPage() {
     setFilters(nextFilters);
     setFilterErrors({});
     void fetchPage(nextFilters, 1, 'replace');
+  };
+
+  const handleSelectSort = (nextSortBy: EventSortBy) => {
+    setSortBy(nextSortBy);
+    setViewMode('upcoming');
+    void fetchPage(
+      appliedFiltersRef.current,
+      1,
+      'replace',
+      nextSortBy,
+      hypeInterval
+    );
+  };
+
+  const handleSelectInterval = (nextInterval: HypeInterval) => {
+    setHypeInterval(nextInterval);
+    setSortBy('most_hyped');
+    setViewMode('upcoming');
+    void fetchPage(
+      appliedFiltersRef.current,
+      1,
+      'replace',
+      'most_hyped',
+      nextInterval
+    );
+  };
+
+  const loadMyHypedEvents = async () => {
+    setViewMode('hyped');
+    setIsLoadingHyped(true);
+    setHypedError(null);
+    try {
+      const items = await eventsApi.getMyHypedEvents();
+      setHypedEvents(items);
+    } catch (error) {
+      setHypedError(
+        error instanceof ApiClientError
+          ? error.message
+          : 'Unable to load your hyped events right now.'
+      );
+    } finally {
+      setIsLoadingHyped(false);
+    }
+  };
+
+  const handleHypeEvent = async (eventItem: EventItem) => {
+    setHypingEventId(eventItem.id);
+    setHypeFeedback(null);
+    try {
+      const result = await eventsApi.hypeEvent(eventItem.id);
+      const applyHype = (list: EventItem[]) =>
+        list.map((item) =>
+          item.id === eventItem.id
+            ? {
+                ...item,
+                hypeCount: result.hypeCount,
+                hasHyped: true,
+              }
+            : item
+        );
+      setEvents(applyHype);
+      setHypedEvents(applyHype);
+    } catch (error) {
+      if (error instanceof ApiClientError) {
+        setHypeFeedback(error.message);
+        if (error.status === 409) {
+          setEvents((prev) =>
+            prev.map((item) =>
+              item.id === eventItem.id ? { ...item, hasHyped: true } : item
+            )
+          );
+        }
+      } else {
+        setHypeFeedback('Unable to record hype right now. Please try again.');
+      }
+    } finally {
+      setHypingEventId(null);
+    }
   };
 
   if (!isAuthenticated) {
@@ -389,6 +494,94 @@ export function EventsPage() {
         onQuickCategory={handleQuickCategory}
       />
 
+      {/* Hype Sort, Intervals & Personal Hyped Ledger Bar */}
+      <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[var(--border-hairline)] bg-[var(--surface-elevated)] px-4 py-3">
+        <div className="flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            onClick={() => {
+              setViewMode('upcoming');
+            }}
+            className={`rounded-lg px-3 py-1.5 font-mono text-xs font-semibold uppercase tracking-wider transition-colors cursor-pointer ${
+              viewMode === 'upcoming'
+                ? 'bg-[var(--accent)] text-white'
+                : 'text-[var(--ink-muted)] hover:text-[var(--ink-primary)]'
+            }`}
+          >
+            All Upcoming
+          </button>
+          <button
+            type="button"
+            onClick={() => void loadMyHypedEvents()}
+            className={`rounded-lg px-3 py-1.5 font-mono text-xs font-semibold uppercase tracking-wider transition-colors cursor-pointer ${
+              viewMode === 'hyped'
+                ? 'bg-[var(--accent)] text-white'
+                : 'text-[var(--ink-muted)] hover:text-[var(--ink-primary)]'
+            }`}
+          >
+            My Hyped Events
+          </button>
+        </div>
+
+        {viewMode === 'upcoming' && (
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="font-mono text-[10px] uppercase tracking-[0.16em] text-[var(--ink-subtle)]">
+              Sort:
+            </span>
+            <button
+              type="button"
+              onClick={() => handleSelectSort('date')}
+              className={`rounded-lg border px-3 py-1 font-mono text-xs transition-colors cursor-pointer ${
+                sortBy === 'date'
+                  ? 'border-[var(--accent)] bg-[var(--accent-soft)] text-[var(--accent)] font-semibold'
+                  : 'border-[var(--border-hairline)] text-[var(--ink-muted)] hover:text-[var(--ink-primary)]'
+              }`}
+            >
+              Upcoming Date
+            </button>
+            <button
+              type="button"
+              onClick={() => handleSelectSort('most_hyped')}
+              className={`rounded-lg border px-3 py-1 font-mono text-xs transition-colors cursor-pointer ${
+                sortBy === 'most_hyped'
+                  ? 'border-[var(--accent)] bg-[var(--accent-soft)] text-[var(--accent)] font-semibold'
+                  : 'border-[var(--border-hairline)] text-[var(--ink-muted)] hover:text-[var(--ink-primary)]'
+              }`}
+            >
+              Most Hyped
+            </button>
+
+            {sortBy === 'most_hyped' && (
+              <div className="flex flex-wrap items-center gap-1.5 border-l border-[var(--border-hairline)] pl-2.5">
+                {HYPE_INTERVAL_OPTIONS.map((opt) => (
+                  <button
+                    key={opt.id}
+                    type="button"
+                    onClick={() => handleSelectInterval(opt.id)}
+                    className={`rounded-full px-2.5 py-1 font-mono text-[11px] transition-colors cursor-pointer ${
+                      hypeInterval === opt.id
+                        ? 'bg-[var(--ink-primary)] text-[var(--surface-elevated)] font-semibold'
+                        : 'border border-[var(--border-hairline)] text-[var(--ink-muted)] hover:text-[var(--ink-primary)]'
+                    }`}
+                  >
+                    {opt.label}
+                  </button>
+                ))}
+              </div>
+            )}
+          </div>
+        )}
+      </div>
+
+      {hypeFeedback && (
+        <div
+          role="alert"
+          className="rounded-xl border border-amber-500/35 bg-amber-500/10 px-4 py-3 text-sm font-medium text-amber-800 dark:text-amber-300"
+        >
+          {hypeFeedback}
+        </div>
+      )}
+
       {!isAdmin && bookingEvent && (
         <BookingCheckoutModal
           event={bookingEvent}
@@ -408,11 +601,27 @@ export function EventsPage() {
                       }
                     : tc
                 );
+                const nextAvailableSeats =
+                  booking.event?.availableSeats ??
+                  Math.max(0, item.availableSeats - booking.tickets);
+                const prevBooked = item.bookedTickets ?? 0;
+                const nextBookedTickets = prevBooked + booking.tickets;
+                const totalCap =
+                  item.totalCapacity ?? nextAvailableSeats + nextBookedTickets;
+                const nextPct =
+                  totalCap > 0
+                    ? Math.min(
+                        100,
+                        Math.round((nextBookedTickets / totalCap) * 100 * 100) /
+                          100
+                      )
+                    : 0;
                 return {
                   ...item,
-                  availableSeats:
-                    booking.event?.availableSeats ??
-                    Math.max(0, item.availableSeats - booking.tickets),
+                  availableSeats: nextAvailableSeats,
+                  bookedTickets: nextBookedTickets,
+                  totalCapacity: totalCap,
+                  bookingPercentage: nextPct,
                   ...(nextTicketClasses
                     ? { ticketClasses: nextTicketClasses }
                     : {}),
@@ -424,7 +633,62 @@ export function EventsPage() {
       )}
 
       {/* Content States */}
-      {isLoading ? (
+      {viewMode === 'hyped' ? (
+        isLoadingHyped ? (
+          <div
+            aria-label="Loading hyped events"
+            className="grid gap-5 lg:grid-cols-2"
+          >
+            {[0, 1].map((slot) => (
+              <div
+                key={slot}
+                className="h-48 animate-pulse rounded-2xl border border-[var(--border-hairline)] bg-[var(--surface-elevated)]"
+              />
+            ))}
+          </div>
+        ) : hypedError ? (
+          <div
+            role="alert"
+            className="rounded-2xl border border-rose-500/35 bg-rose-500/10 p-6 sm:p-8"
+          >
+            <p className="text-base font-semibold text-[var(--ink-primary)]">
+              {hypedError}
+            </p>
+            <div className="mt-4">
+              <Button type="button" onClick={() => void loadMyHypedEvents()}>
+                Retry Hyped Events
+              </Button>
+            </div>
+          </div>
+        ) : hypedEvents.length === 0 ? (
+          <div className="rounded-2xl border border-dashed border-[var(--border-strong)] bg-[var(--surface-elevated)] p-10 text-center">
+            <h2 className="font-display text-xl font-bold text-[var(--ink-primary)]">
+              No hyped events yet
+            </h2>
+            <p className="mt-1.5 text-sm text-[var(--ink-muted)]">
+              Tap Hype on upcoming shows you are excited about to build your
+              personal hype list.
+            </p>
+          </div>
+        ) : (
+          <div className="grid gap-5 lg:grid-cols-2">
+            {hypedEvents.map((eventItem) => (
+              <EventTicketCard
+                key={eventItem.id}
+                event={eventItem}
+                isAdmin={isAdmin}
+                isHyping={hypingEventId === eventItem.id}
+                onHype={handleHypeEvent}
+                onSelectBook={(item) => {
+                  if (!isAdmin) {
+                    setBookingEvent(item);
+                  }
+                }}
+              />
+            ))}
+          </div>
+        )
+      ) : isLoading ? (
         <div
           aria-label="Loading upcoming events"
           className="grid gap-5 lg:grid-cols-2"
@@ -487,6 +751,8 @@ export function EventsPage() {
                 key={eventItem.id}
                 event={eventItem}
                 isAdmin={isAdmin}
+                isHyping={hypingEventId === eventItem.id}
+                onHype={handleHypeEvent}
                 onSelectBook={(item) => {
                   if (!isAdmin) {
                     setBookingEvent(item);

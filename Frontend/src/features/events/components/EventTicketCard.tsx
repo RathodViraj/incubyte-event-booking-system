@@ -2,26 +2,40 @@ import { Button } from '../../../components/Button';
 import { CalendarIcon, MapPinIcon } from '../../../components/Icons';
 import type { EventItem } from '../../../types/api';
 import { formatCurrency, formatEventDateTime } from '../../../utils/formatters';
+import {
+  getBookingUrgencyState,
+  resolveEventBookingPercentage,
+} from '../bookingPopularity';
 import { EventImageCarousel } from './EventImageCarousel';
 
 interface EventTicketCardProps {
   event: EventItem;
   nowMs?: number;
   isAdmin?: boolean;
+  isHyping?: boolean;
   onSelectBook?: (event: EventItem) => void;
+  onHype?: (event: EventItem) => Promise<void> | void;
 }
 
 export function EventTicketCard({
   event,
   nowMs = Date.now(),
   isAdmin = false,
+  isHyping = false,
   onSelectBook,
+  onHype,
 }: EventTicketCardProps) {
   const startMs = Date.parse(event.eventStart);
   const hasStarted = !Number.isNaN(startMs) && startMs <= nowMs;
   const isSoldOut = event.availableSeats <= 0;
   const isLowSeats = !hasStarted && !isSoldOut && event.availableSeats <= 10;
   const canBook = !hasStarted && !isSoldOut && !isAdmin;
+  const hypeCount = event.hypeCount ?? 0;
+  const hasHyped = Boolean(event.hasHyped);
+  const canHype = !hasStarted && !hasHyped && !isHyping && Boolean(onHype);
+
+  const bookingPercentage = resolveEventBookingPercentage(event);
+  const urgency = getBookingUrgencyState(bookingPercentage);
 
   const classes = event.ticketClasses ?? [];
   const hasMultiplePrices =
@@ -88,6 +102,12 @@ export function EventTicketCard({
             <h3 className="mt-3.5 font-display text-xl font-bold tracking-tight text-[var(--ink-primary)] leading-snug">
               {event.name}
             </h3>
+
+            {event.description && (
+              <p className="mt-2 text-sm leading-relaxed text-[var(--ink-muted)] line-clamp-3">
+                {event.description}
+              </p>
+            )}
           </div>
 
           <div className="mt-4 space-y-2 text-sm text-[var(--ink-muted)]">
@@ -127,6 +147,63 @@ export function EventTicketCard({
                 ))}
               </div>
             )}
+
+            {/* Booking capacity progress & Hype meter */}
+            <div className="pt-2 flex flex-wrap items-center justify-between gap-3 border-t border-[var(--border-hairline)]/70">
+              <div className="min-w-[140px] flex-1 space-y-1">
+                <div className="flex items-center justify-between font-mono text-[10px] uppercase tracking-wider">
+                  <span className="text-[var(--ink-subtle)]">
+                    Capacity Filled
+                  </span>
+                  <span
+                    className={`font-semibold ${
+                      urgency.level === 'critical'
+                        ? 'text-rose-600 dark:text-rose-400'
+                        : urgency.level === 'warning'
+                          ? 'text-amber-700 dark:text-amber-300'
+                          : 'text-[var(--ink-muted)]'
+                    }`}
+                  >
+                    {bookingPercentage}% booked
+                  </span>
+                </div>
+                <div className="h-1.5 w-full overflow-hidden rounded-full bg-[var(--surface-subtle)]">
+                  <div
+                    className={`h-full rounded-full transition-all duration-300 ${
+                      urgency.level === 'critical'
+                        ? 'bg-rose-600'
+                        : urgency.level === 'warning'
+                          ? 'bg-amber-500'
+                          : 'bg-[var(--accent)]'
+                    }`}
+                    style={{ width: `${bookingPercentage}%` }}
+                  />
+                </div>
+              </div>
+
+              {onHype ? (
+                <button
+                  type="button"
+                  disabled={!canHype}
+                  onClick={() => void onHype(event)}
+                  className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1 font-mono text-[11px] font-semibold transition-colors cursor-pointer disabled:cursor-not-allowed ${
+                    hasHyped
+                      ? 'border-[var(--accent)]/40 bg-[var(--accent-soft)] text-[var(--accent)]'
+                      : 'border-[var(--border-strong)] bg-[var(--surface-canvas)] text-[var(--ink-primary)] hover:border-[var(--accent)] hover:text-[var(--accent)] disabled:opacity-50'
+                  }`}
+                >
+                  <span>{hasHyped ? 'Hyped' : 'Hype'}</span>
+                  <span>·</span>
+                  <span>{hypeCount}</span>
+                </button>
+              ) : (
+                <span className="inline-flex items-center gap-1.5 rounded-full border border-[var(--border-hairline)] bg-[var(--surface-canvas)] px-2.5 py-1 font-mono text-[11px] font-semibold text-[var(--ink-muted)]">
+                  <span>Hype</span>
+                  <span aria-hidden="true">·</span>
+                  <span>{hypeCount}</span>
+                </span>
+              )}
+            </div>
           </div>
         </div>
       </div>
@@ -165,6 +242,17 @@ export function EventTicketCard({
           >
             {event.availableSeats} seats left
           </p>
+          {canBook && urgency.message && (
+            <p
+              className={`mt-2 rounded-lg border px-2.5 py-1.5 text-[11px] font-semibold leading-snug ${
+                urgency.level === 'critical'
+                  ? 'border-rose-500/35 bg-rose-500/10 text-rose-700 dark:text-rose-300'
+                  : 'border-amber-500/40 bg-amber-500/12 text-amber-800 dark:text-amber-300'
+              }`}
+            >
+              {urgency.message}
+            </p>
+          )}
         </div>
 
         {isAdmin ? (
@@ -174,6 +262,7 @@ export function EventTicketCard({
         ) : (
           <Button
             type="button"
+            variant={canBook ? urgency.buttonVariant : 'primary'}
             disabled={!canBook}
             showArrow={canBook}
             onClick={() => onSelectBook?.(event)}
