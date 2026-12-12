@@ -1,4 +1,10 @@
-import { render, screen, waitFor } from '@testing-library/react';
+import {
+  act,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+} from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ApiClientError } from '../../../api/client';
@@ -49,6 +55,7 @@ describe('SplitTicketsModal', () => {
   });
 
   afterEach(() => {
+    vi.useRealTimers();
     vi.clearAllMocks();
   });
 
@@ -202,5 +209,47 @@ describe('SplitTicketsModal', () => {
     expect(
       await screen.findByText(/recipient account not found/i)
     ).toBeInTheDocument();
+  });
+
+  it('debounces recipient email search by 500ms while typing', async () => {
+    vi.useFakeTimers();
+    vi.spyOn(ticketsApi, 'getRecentRecipients').mockResolvedValue([]);
+    const searchSpy = vi
+      .spyOn(ticketsApi, 'searchRecipients')
+      .mockResolvedValue([
+        { id: 'u-dave', name: 'Dave', email: 'dave@example.com' },
+      ]);
+
+    render(
+      <SplitTicketsModal
+        bookingId="bkg-1"
+        eventName="Sonic Live"
+        eventCode="EVT-101"
+        currentUserEmail="ada@example.com"
+        ownedTickets={ownedTickets}
+        onClose={vi.fn()}
+        onSplitSuccess={vi.fn()}
+      />
+    );
+
+    const emailInput = screen.getByLabelText(/recipient email/i);
+
+    fireEvent.change(emailInput, { target: { value: 'd' } });
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(200);
+    });
+    expect(searchSpy).not.toHaveBeenCalled();
+
+    fireEvent.change(emailInput, { target: { value: 'dave' } });
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(499);
+    });
+    expect(searchSpy).not.toHaveBeenCalled();
+
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(1);
+    });
+    expect(searchSpy).toHaveBeenCalledTimes(1);
+    expect(searchSpy).toHaveBeenCalledWith('dave', 8, expect.any(AbortSignal));
   });
 });

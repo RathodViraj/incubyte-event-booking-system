@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { ApiClientError } from '../../../api/client';
 import { ticketsApi } from '../../../api/ticketsApi';
 import { Button } from '../../../components/Button';
@@ -20,6 +20,7 @@ interface SplitTicketsModalProps {
 }
 
 const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+const RECIPIENT_SEARCH_DEBOUNCE_MS = 500;
 
 export function SplitTicketsModal({
   bookingId,
@@ -41,6 +42,7 @@ export function SplitTicketsModal({
   const [validationError, setValidationError] = useState<string | null>(null);
   const [serverError, setServerError] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const skipSearchRef = useRef(false);
 
   const eligibleTickets = useMemo(
     () =>
@@ -60,9 +62,15 @@ export function SplitTicketsModal({
   }, []);
 
   useEffect(() => {
+    if (skipSearchRef.current) {
+      skipSearchRef.current = false;
+      return;
+    }
+
     const trimmed = recipientEmail.trim();
     if (!trimmed) {
       setSearchResults([]);
+      setIsSearching(false);
       return;
     }
 
@@ -74,7 +82,7 @@ export function SplitTicketsModal({
         .then((list) => setSearchResults(list))
         .catch(() => undefined)
         .finally(() => setIsSearching(false));
-    }, 150);
+    }, RECIPIENT_SEARCH_DEBOUNCE_MS);
 
     return () => {
       clearTimeout(timer);
@@ -92,8 +100,10 @@ export function SplitTicketsModal({
   };
 
   const selectRecipient = (email: string) => {
+    skipSearchRef.current = true;
     setRecipientEmail(email);
     setSearchResults([]);
+    setIsSearching(false);
     setValidationError(null);
     setServerError(null);
   };
@@ -267,6 +277,7 @@ export function SplitTicketsModal({
                 type="email"
                 value={recipientEmail}
                 onChange={(e) => {
+                  skipSearchRef.current = false;
                   setRecipientEmail(e.target.value);
                   setValidationError(null);
                   setServerError(null);
