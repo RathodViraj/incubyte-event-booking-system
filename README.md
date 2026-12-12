@@ -132,7 +132,7 @@ Authenticates a standard user (`role: "user"`) and returns a signed JWT. Admin a
     "password": "Password123!"
   }
   ```
-- **Success (`200 OK`)**: Returns `{ "success": true, "data": { "user": { ... }, "token": "<jwt>" } }`.
+- **Success (`200 OK`)**: Returns `{ "success": true, "data": { "user": { ... }, "token": "<jwt>", "refreshToken": "<7d-refresh-jwt>" } }`.
 - **Errors**: `401` (`20010` `INVALID_CREDENTIALS`), `403` (`20006` `FORBIDDEN`), `422` (`10008` `VALIDATION_ERROR`).
 
 ### `POST /api/auth/admin/login` (Admin Portal)
@@ -146,7 +146,7 @@ Authenticates an administrator (`role: "admin"`) and returns a signed JWT. Stand
     "password": "Password123!"
   }
   ```
-- **Success (`200 OK`)**: Returns `{ "success": true, "data": { "user": { ... }, "token": "<jwt>" } }`.
+- **Success (`200 OK`)**: Returns `{ "success": true, "data": { "user": { ... }, "token": "<jwt>", "refreshToken": "<7d-refresh-jwt>" } }`.
 - **Errors**: `401` (`20010` `INVALID_CREDENTIALS`), `403` (`20007` `ADMIN_ONLY_ROUTE`), `422` (`10008` `VALIDATION_ERROR`).
 
 ### `POST /api/auth/staff/login` (Event Staff Portal)
@@ -154,8 +154,25 @@ Authenticates an administrator (`role: "admin"`) and returns a signed JWT. Stand
 Authenticates an Event Staff member (`role: "event_staff"`) and returns a signed JWT. Standard user and admin accounts are rejected with `403` (`20011` `STAFF_ONLY_ROUTE`).
 
 - **Frontend Portals**: Member sign-in is served on `/login`, while Admin and Event Staff share the dedicated Operations Portal at `/staff/login` and `/admin/login`.
-- **Success (`200 OK`)**: Returns `{ "success": true, "data": { "user": { ... }, "token": "<jwt>" } }`.
+- **Success (`200 OK`)**: Returns `{ "success": true, "data": { "user": { ... }, "token": "<jwt>", "refreshToken": "<7d-refresh-jwt>" } }`.
 - **Errors**: `401` (`20010` `INVALID_CREDENTIALS`), `403` (`20011` `STAFF_ONLY_ROUTE`), `422` (`10008` `VALIDATION_ERROR`).
+
+### `POST /api/auth/refresh` (Refresh & Rotate Tokens)
+
+Validates a non-revoked 7-day refresh JWT (`JWT_REFRESH_EXPIRES_IN=7d`), blacklists the consumed refresh token in Redis (`auth:blacklist:<jti>` with matching TTL), and returns a fresh `{ user, token, refreshToken }` pair.
+
+- **Request Body**: `{ "refreshToken": "<7d-refresh-jwt>" }`
+- **Success (`200 OK`)**: Returns `{ "success": true, "data": { "user": { ... }, "token": "<jwt>", "refreshToken": "<new-7d-refresh-jwt>" } }`.
+- **Errors**: `401` (`20012` `INVALID_REFRESH_TOKEN`, `20013` `TOKEN_REVOKED`, `20003` `TOKEN_EXPIRED`), `422` (`10008` `VALIDATION_ERROR`).
+
+### `POST /api/auth/logout` (Authenticated, Revoke Tokens in Redis)
+
+Blacklists the caller's Bearer access token (and optional body `refreshToken`) in Redis until each token's expiration (`REDIS_URL` backed, with automatic in-memory fallback when `REDIS_URL` is omitted).
+
+- **Headers**: `Authorization: Bearer <jwt>`
+- **Request Body**: `{ "refreshToken": "<optional-7d-refresh-jwt>" }`
+- **Success (`200 OK`)**: `{ "success": true, "data": { "message": "Logged out successfully" } }`.
+- **Errors**: `401` (`20001` `NO_TOKEN_PROVIDED`, `20002` `INVALID_AUTH_TOKEN`, `20013` `TOKEN_REVOKED`).
 
 ### Using Bearer Tokens on Protected Routes
 
@@ -165,7 +182,7 @@ Include the JWT in the `Authorization` header:
 Authorization: Bearer <jwt>
 ```
 
-- **Authentication errors (`401`)**: `20001` (`NO_TOKEN_PROVIDED`), `20002` (`INVALID_AUTH_TOKEN`), `20003` (`TOKEN_EXPIRED`).
+- **Authentication errors (`401`)**: `20001` (`NO_TOKEN_PROVIDED`), `20002` (`INVALID_AUTH_TOKEN`), `20003` (`TOKEN_EXPIRED`), `20013` (`TOKEN_REVOKED`).
 - **Authorization errors (`403`)**: `20007` (`ADMIN_ONLY_ROUTE`) for admin-only routes accessed by standard users, `20006` (`FORBIDDEN`) for other role mismatches.
 
 ## Event Management Endpoints

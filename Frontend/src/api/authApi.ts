@@ -1,6 +1,9 @@
 import type {
   LoginRequest,
   LoginResponseData,
+  LogoutRequest,
+  LogoutResponseData,
+  RefreshTokenRequest,
   RegisterRequest,
   RegisterResponseData,
 } from '../types/api';
@@ -36,6 +39,24 @@ export const authApi = {
       method: 'POST',
       body: payload,
       auth: false,
+    });
+  },
+
+  refresh(payload: RefreshTokenRequest): Promise<LoginResponseData> {
+    return apiRequest<LoginResponseData>('/auth/refresh', {
+      method: 'POST',
+      body: payload,
+      auth: false,
+      skipAuthRefresh: true,
+    });
+  },
+
+  logout(payload?: LogoutRequest): Promise<LogoutResponseData> {
+    return apiRequest<LogoutResponseData>('/auth/logout', {
+      method: 'POST',
+      body: payload ?? {},
+      auth: true,
+      skipAuthRefresh: true,
     });
   },
 };

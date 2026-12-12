@@ -8,7 +8,10 @@ import {
   type ReactNode,
 } from 'react';
 import { authApi } from '../../api/authApi';
-import { setUnauthorizedHandler } from '../../api/client';
+import {
+  setTokenRefreshHandler,
+  setUnauthorizedHandler,
+} from '../../api/client';
 import type {
   LoginRequest,
   LoginResponseData,
@@ -17,6 +20,7 @@ import type {
 } from '../../types/api';
 import {
   clearAuthSession,
+  getRefreshToken,
   loadAuthSession,
   saveAuthSession,
   type AuthSession,
@@ -42,25 +46,71 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     loadAuthSession()
   );
 
-  const logout = useCallback(() => {
-    clearAuthSession();
-    setSession(null);
-  }, []);
-
-  useEffect(() => {
-    setUnauthorizedHandler(logout);
-    return () => setUnauthorizedHandler(null);
-  }, [logout]);
-
   const applyLoginResult = useCallback((result: LoginResponseData): User => {
     const nextSession: AuthSession = {
       token: result.token,
+      ...(result.refreshToken ? { refreshToken: result.refreshToken } : {}),
       user: result.user,
     };
     saveAuthSession(nextSession);
     setSession(nextSession);
     return result.user;
   }, []);
+
+  const clearLocalSession = useCallback(() => {
+    clearAuthSession();
+    setSession(null);
+  }, []);
+
+  const logout = useCallback(() => {
+    const refreshToken = session?.refreshToken ?? getRefreshToken();
+    if (session?.token) {
+      void authApi
+        .logout(refreshToken ? { refreshToken } : {})
+        .catch(() => undefined);
+    }
+    clearLocalSession();
+  }, [session?.token, session?.refreshToken, clearLocalSession]);
+
+  const refreshAccessToken = useCallback(async (): Promise<string | null> => {
+    const currentRefreshToken = getRefreshToken();
+    if (!currentRefreshToken) {
+      return null;
+    }
+
+    try {
+      const result = await authApi.refresh({
+        refreshToken: currentRefreshToken,
+      });
+      applyLoginResult(result);
+      return result.token;
+    } catch {
+      clearLocalSession();
+      return null;
+    }
+  }, [applyLoginResult, clearLocalSession]);
+
+  useEffect(() => {
+    setUnauthorizedHandler(clearLocalSession);
+    setTokenRefreshHandler(refreshAccessToken);
+    return () => {
+      setUnauthorizedHandler(null);
+      setTokenRefreshHandler(null);
+    };
+  }, [clearLocalSession, refreshAccessToken]);
+
+  useEffect(() => {
+    if (session) {
+      return;
+    }
+
+    const storedRefreshToken = getRefreshToken();
+    if (!storedRefreshToken) {
+      return;
+    }
+
+    void refreshAccessToken();
+  }, [session, refreshAccessToken]);
 
   const login = useCallback(
     async (credentials: LoginRequest): Promise<User> => {

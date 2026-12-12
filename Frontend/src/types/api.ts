@@ -287,6 +287,19 @@ export interface LoginRequest {
 export interface LoginResponseData {
   user: User;
   token: string;
+  refreshToken?: string;
+}
+
+export interface RefreshTokenRequest {
+  refreshToken: string;
+}
+
+export interface LogoutRequest {
+  refreshToken?: string;
+}
+
+export interface LogoutResponseData {
+  message: string;
 }
 
 export interface EventSearchFilters {

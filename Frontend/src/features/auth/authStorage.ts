@@ -2,8 +2,10 @@ import type { User, UserRole } from '../../types/api';
 import { deleteCookie, getCookie, setCookie } from '../../utils/cookies';
 
 export const AUTH_TOKEN_COOKIE = 'billet_auth_token';
+export const AUTH_REFRESH_TOKEN_COOKIE = 'billet_refresh_token';
 export const AUTH_USER_COOKIE = 'billet_auth_user';
 const DEFAULT_MAX_AGE_SECONDS = 60 * 60 * 24;
+const DEFAULT_REFRESH_MAX_AGE_SECONDS = 60 * 60 * 24 * 7;
 
 export interface JwtClaims {
   sub: string;
@@ -14,6 +16,7 @@ export interface JwtClaims {
 
 export interface AuthSession {
   token: string;
+  refreshToken?: string | null;
   user: User;
 }
 
@@ -75,10 +78,13 @@ export function isTokenExpired(
   return claims.exp * 1000 <= nowMs;
 }
 
-function computeCookieMaxAge(token: string): number {
+function computeCookieMaxAge(
+  token: string,
+  fallbackSeconds: number = DEFAULT_MAX_AGE_SECONDS
+): number {
   const claims = decodeJwtPayload(token);
   if (!claims?.exp) {
-    return DEFAULT_MAX_AGE_SECONDS;
+    return fallbackSeconds;
   }
 
   const remainingSeconds = Math.floor(claims.exp - Date.now() / 1000);
@@ -114,9 +120,35 @@ function parseUserCookie(raw: string | null): User | null {
 }
 
 export function saveAuthSession(session: AuthSession): void {
-  const maxAgeSeconds = computeCookieMaxAge(session.token);
-  setCookie(AUTH_TOKEN_COOKIE, session.token, { maxAgeSeconds });
-  setCookie(AUTH_USER_COOKIE, JSON.stringify(session.user), { maxAgeSeconds });
+  const accessMaxAgeSeconds = computeCookieMaxAge(session.token);
+  const userMaxAgeSeconds = session.refreshToken
+    ? Math.max(
+        accessMaxAgeSeconds,
+        computeCookieMaxAge(
+          session.refreshToken,
+          DEFAULT_REFRESH_MAX_AGE_SECONDS
+        )
+      )
+    : accessMaxAgeSeconds;
+
+  setCookie(AUTH_TOKEN_COOKIE, session.token, {
+    maxAgeSeconds: accessMaxAgeSeconds,
+  });
+  setCookie(AUTH_USER_COOKIE, JSON.stringify(session.user), {
+    maxAgeSeconds: userMaxAgeSeconds,
+  });
+
+  if (session.refreshToken) {
+    const refreshMaxAgeSeconds = computeCookieMaxAge(
+      session.refreshToken,
+      DEFAULT_REFRESH_MAX_AGE_SECONDS
+    );
+    setCookie(AUTH_REFRESH_TOKEN_COOKIE, session.refreshToken, {
+      maxAgeSeconds: refreshMaxAgeSeconds,
+    });
+  } else if (session.refreshToken === null) {
+    deleteCookie(AUTH_REFRESH_TOKEN_COOKIE);
+  }
 }
 
 export function getAuthToken(): string | null {
@@ -126,11 +158,28 @@ export function getAuthToken(): string | null {
   }
 
   if (isTokenExpired(token)) {
-    clearAuthSession();
+    deleteCookie(AUTH_TOKEN_COOKIE);
+    if (!getCookie(AUTH_REFRESH_TOKEN_COOKIE)) {
+      deleteCookie(AUTH_USER_COOKIE);
+    }
     return null;
   }
 
   return token;
+}
+
+export function getRefreshToken(): string | null {
+  const refreshToken = getCookie(AUTH_REFRESH_TOKEN_COOKIE);
+  if (!refreshToken) {
+    return null;
+  }
+
+  if (isTokenExpired(refreshToken)) {
+    deleteCookie(AUTH_REFRESH_TOKEN_COOKIE);
+    return null;
+  }
+
+  return refreshToken;
 }
 
 export function loadAuthSession(): AuthSession | null {
@@ -145,10 +194,12 @@ export function loadAuthSession(): AuthSession | null {
     return null;
   }
 
+  const refreshToken = getRefreshToken();
   const cookieUser = parseUserCookie(getCookie(AUTH_USER_COOKIE));
   if (cookieUser && cookieUser.id === claims.sub) {
     return {
       token,
+      ...(refreshToken ? { refreshToken } : {}),
       user: cookieUser,
     };
   }
@@ -156,6 +207,7 @@ export function loadAuthSession(): AuthSession | null {
   const fallbackName = claims.email.split('@')[0] || 'Member';
   return {
     token,
+    ...(refreshToken ? { refreshToken } : {}),
     user: {
       id: claims.sub,
       name: fallbackName,
@@ -169,5 +221,6 @@ export function loadAuthSession(): AuthSession | null {
 
 export function clearAuthSession(): void {
   deleteCookie(AUTH_TOKEN_COOKIE);
+  deleteCookie(AUTH_REFRESH_TOKEN_COOKIE);
   deleteCookie(AUTH_USER_COOKIE);
 }

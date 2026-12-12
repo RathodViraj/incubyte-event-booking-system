@@ -35,5 +35,21 @@ export const loginSchema = z.object({
     .max(128, 'Password must be at most 128 characters'),
 });
 
+export const refreshTokenSchema = z.object({
+  refreshToken: z
+    .string('Refresh token is required')
+    .trim()
+    .min(1, 'Refresh token is required'),
+});
+
+export const logoutSchema = z
+  .object({
+    refreshToken: z.string().trim().min(1).optional(),
+  })
+  .optional()
+  .default({});
+
 export type RegisterInput = z.infer<typeof registerSchema>;
 export type LoginInput = z.infer<typeof loginSchema>;
+export type RefreshTokenInput = z.infer<typeof refreshTokenSchema>;
+export type LogoutInput = z.infer<typeof logoutSchema>;

@@ -3,6 +3,7 @@ import {
   clearAuthSession,
   decodeJwtPayload,
   getAuthToken,
+  getRefreshToken,
   isTokenExpired,
   loadAuthSession,
   saveAuthSession,
@@ -118,5 +119,34 @@ describe('authStorage (cookie-backed JWT persistence)', () => {
 
     expect(getAuthToken()).toBeNull();
     expect(loadAuthSession()).toBeNull();
+  });
+
+  it('persists 7-day refresh token cookie separately and preserves it if access token expires', () => {
+    const accessExp = Math.floor(Date.now() / 1000) - 60;
+    const refreshExp = Math.floor(Date.now() / 1000) + 7 * 24 * 60 * 60;
+    const expiredAccessToken = createJwt({
+      sub: sampleUser.id,
+      email: sampleUser.email,
+      role: sampleUser.role,
+      exp: accessExp,
+    });
+    const refreshToken = createJwt({
+      sub: sampleUser.id,
+      email: sampleUser.email,
+      role: sampleUser.role,
+      exp: refreshExp,
+    });
+
+    saveAuthSession({
+      token: expiredAccessToken,
+      refreshToken,
+      user: sampleUser,
+    });
+
+    expect(getAuthToken()).toBeNull();
+    expect(getRefreshToken()).toBe(refreshToken);
+
+    clearAuthSession();
+    expect(getRefreshToken()).toBeNull();
   });
 });

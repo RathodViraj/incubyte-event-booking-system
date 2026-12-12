@@ -25,13 +25,36 @@ export class ApiClientError extends Error {
 }
 
 type UnauthorizedHandler = () => void;
+type TokenRefreshHandler = () => Promise<string | null>;
 
 let unauthorizedHandler: UnauthorizedHandler | null = null;
+let tokenRefreshHandler: TokenRefreshHandler | null = null;
+let activeRefreshPromise: Promise<string | null> | null = null;
 
 export function setUnauthorizedHandler(
   handler: UnauthorizedHandler | null
 ): void {
   unauthorizedHandler = handler;
+}
+
+export function setTokenRefreshHandler(
+  handler: TokenRefreshHandler | null
+): void {
+  tokenRefreshHandler = handler;
+}
+
+async function attemptTokenRefresh(): Promise<string | null> {
+  if (!tokenRefreshHandler) {
+    return null;
+  }
+  if (!activeRefreshPromise) {
+    activeRefreshPromise = tokenRefreshHandler()
+      .catch(() => null)
+      .finally(() => {
+        activeRefreshPromise = null;
+      });
+  }
+  return activeRefreshPromise;
 }
 
 export function getApiBaseUrl(): string {
@@ -66,6 +89,7 @@ export interface ApiRequestOptions {
   body?: unknown;
   headers?: Record<string, string>;
   auth?: boolean;
+  skipAuthRefresh?: boolean;
   signal?: AbortSignal;
 }
 
@@ -73,7 +97,23 @@ export async function apiRequest<T>(
   path: string,
   options: ApiRequestOptions = {}
 ): Promise<T> {
-  const { method = 'GET', body, headers = {}, auth = true, signal } = options;
+  return executeApiRequest<T>(path, options, false);
+}
+
+async function executeApiRequest<T>(
+  path: string,
+  options: ApiRequestOptions,
+  hasRetriedAfterRefresh: boolean,
+  overrideToken?: string
+): Promise<T> {
+  const {
+    method = 'GET',
+    body,
+    headers = {},
+    auth = true,
+    skipAuthRefresh = false,
+    signal,
+  } = options;
 
   const isFormData =
     typeof FormData !== 'undefined' && body instanceof FormData;
@@ -87,7 +127,7 @@ export async function apiRequest<T>(
   }
 
   if (auth) {
-    const token = getAuthToken();
+    const token = overrideToken ?? getAuthToken();
     if (token) {
       requestHeaders.set('Authorization', `Bearer ${token}`);
     }
@@ -129,6 +169,19 @@ export async function apiRequest<T>(
   }
 
   if (!response.ok) {
+    if (
+      response.status === 401 &&
+      auth &&
+      !skipAuthRefresh &&
+      !hasRetriedAfterRefresh &&
+      normalizedPath !== '/auth/refresh'
+    ) {
+      const refreshedToken = await attemptTokenRefresh();
+      if (refreshedToken) {
+        return executeApiRequest<T>(path, options, true, refreshedToken);
+      }
+    }
+
     if (response.status === 401 && auth && unauthorizedHandler) {
       unauthorizedHandler();
     }

@@ -15,6 +15,7 @@ describe('Environment validation', () => {
     expect(env.DATABASE_URL).toBe(validBase.DATABASE_URL);
     expect(env.JWT_SECRET).toBe(validBase.JWT_SECRET);
     expect(env.JWT_EXPIRES_IN).toBe('1d');
+    expect(env.JWT_REFRESH_EXPIRES_IN).toBe('7d');
   });
 
   it('parses explicit valid environment variables', () => {
@@ -23,14 +24,18 @@ describe('Environment validation', () => {
       PORT: '8080',
       CORS_ORIGIN: 'https://events.example.com',
       DATABASE_URL: validBase.DATABASE_URL,
+      REDIS_URL: 'redis://localhost:6379',
       JWT_SECRET: validBase.JWT_SECRET,
       JWT_EXPIRES_IN: '12h',
+      JWT_REFRESH_EXPIRES_IN: '7d',
     });
 
     expect(env.NODE_ENV).toBe('production');
     expect(env.PORT).toBe(8080);
     expect(env.CORS_ORIGIN).toBe('https://events.example.com');
+    expect(env.REDIS_URL).toBe('redis://localhost:6379');
     expect(env.JWT_EXPIRES_IN).toBe('12h');
+    expect(env.JWT_REFRESH_EXPIRES_IN).toBe('7d');
   });
 
   it('throws when DATABASE_URL is missing or blank', () => {

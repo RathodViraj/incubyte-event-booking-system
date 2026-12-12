@@ -3,16 +3,24 @@ import { ERRORS } from '../../src/errors';
 import { createAuthenticateMiddleware } from '../../src/middleware/authenticate';
 import { authorize, requireStaff } from '../../src/middleware/authorize';
 import { ITokenService } from '../../src/modules/auth/token.service';
+import { ITokenBlacklistService } from '../../src/modules/auth/tokenBlacklist.service';
 
 describe('Authentication and Authorization middleware (unit)', () => {
   let mockTokenService: jest.Mocked<ITokenService>;
+  let mockBlacklistService: jest.Mocked<ITokenBlacklistService>;
   let next: jest.MockedFunction<NextFunction>;
   let res: Response;
 
   beforeEach(() => {
     mockTokenService = {
       sign: jest.fn(),
+      signRefreshToken: jest.fn(),
       verify: jest.fn(),
+      verifyRefreshToken: jest.fn(),
+    };
+    mockBlacklistService = {
+      blacklistToken: jest.fn().mockResolvedValue(undefined),
+      isTokenBlacklisted: jest.fn().mockResolvedValue(false),
     };
     next = jest.fn();
     res = {} as Response;
@@ -79,6 +87,62 @@ describe('Authentication and Authorization middleware (unit)', () => {
         id: 'user-123',
         email: 'alice@example.com',
         role: 'admin',
+      });
+      expect(next).toHaveBeenCalledWith();
+    });
+
+    it('forwards TOKEN_REVOKED when token is blacklisted in Redis', async () => {
+      const authenticate = createAuthenticateMiddleware(
+        mockTokenService,
+        mockBlacklistService
+      );
+      mockTokenService.verify.mockReturnValue({
+        sub: 'user-123',
+        email: 'alice@example.com',
+        role: 'user',
+        jti: 'revoked-jti-1',
+      });
+      mockBlacklistService.isTokenBlacklisted.mockResolvedValue(true);
+
+      const req = {
+        headers: { authorization: 'Bearer revoked.jwt.token' },
+      } as Request;
+
+      await authenticate(req, res, next);
+
+      expect(mockBlacklistService.isTokenBlacklisted).toHaveBeenCalledWith(
+        'revoked-jti-1'
+      );
+      expect(next).toHaveBeenCalledWith(ERRORS.TOKEN_REVOKED);
+      expect(req.user).toBeUndefined();
+    });
+
+    it('allows non-blacklisted token through blacklist check', async () => {
+      const authenticate = createAuthenticateMiddleware(
+        mockTokenService,
+        mockBlacklistService
+      );
+      mockTokenService.verify.mockReturnValue({
+        sub: 'user-123',
+        email: 'alice@example.com',
+        role: 'user',
+        jti: 'active-jti-1',
+      });
+      mockBlacklistService.isTokenBlacklisted.mockResolvedValue(false);
+
+      const req = {
+        headers: { authorization: 'Bearer active.jwt.token' },
+      } as Request;
+
+      await authenticate(req, res, next);
+
+      expect(mockBlacklistService.isTokenBlacklisted).toHaveBeenCalledWith(
+        'active-jti-1'
+      );
+      expect(req.user).toEqual({
+        id: 'user-123',
+        email: 'alice@example.com',
+        role: 'user',
       });
       expect(next).toHaveBeenCalledWith();
     });

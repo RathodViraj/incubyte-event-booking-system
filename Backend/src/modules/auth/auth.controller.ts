@@ -1,5 +1,12 @@
 import { NextFunction, Request, Response } from 'express';
-import { LoginInput, RegisterInput } from './auth.schema';
+import { ERRORS } from '../../errors';
+import { extractBearerToken } from '../../middleware/authenticate';
+import {
+  LoginInput,
+  LogoutInput,
+  RefreshTokenInput,
+  RegisterInput,
+} from './auth.schema';
 import { AuthService } from './auth.service';
 
 export class AuthController {
@@ -72,6 +79,46 @@ export class AuthController {
       res.status(200).json({
         success: true,
         data: result,
+      });
+    } catch (error) {
+      next(error);
+    }
+  };
+
+  refresh = async (
+    req: Request,
+    res: Response,
+    next: NextFunction
+  ): Promise<void> => {
+    try {
+      const { refreshToken } = req.body as RefreshTokenInput;
+      const result = await this.authService.refresh(refreshToken);
+      res.status(200).json({
+        success: true,
+        data: result,
+      });
+    } catch (error) {
+      next(error);
+    }
+  };
+
+  logout = async (
+    req: Request,
+    res: Response,
+    next: NextFunction
+  ): Promise<void> => {
+    try {
+      const authHeader = req.headers.authorization;
+      const accessToken = authHeader ? extractBearerToken(authHeader) : null;
+      if (!accessToken) {
+        throw ERRORS.NO_TOKEN_PROVIDED;
+      }
+
+      const { refreshToken } = (req.body as LogoutInput | undefined) ?? {};
+      await this.authService.logout(accessToken, refreshToken);
+      res.status(200).json({
+        success: true,
+        data: { message: 'Logged out successfully' },
       });
     } catch (error) {
       next(error);

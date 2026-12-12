@@ -1,8 +1,15 @@
 import { Router } from 'express';
+import { getDefaultTokenBlacklistService } from '../../config/redis';
+import { authenticate } from '../../middleware/authenticate';
 import { validateRequest } from '../../middleware/validateRequest';
 import { PrismaUserRepository } from '../users/user.repository';
 import { AuthController } from './auth.controller';
-import { loginSchema, registerSchema } from './auth.schema';
+import {
+  loginSchema,
+  logoutSchema,
+  refreshTokenSchema,
+  registerSchema,
+} from './auth.schema';
 import { AuthService } from './auth.service';
 import { BcryptPasswordHasher } from './password.hasher';
 import { JwtTokenService } from './token.service';
@@ -14,7 +21,8 @@ export function createAuthRouter(controller?: AuthController): Router {
       new AuthService(
         new PrismaUserRepository(),
         new BcryptPasswordHasher(),
-        new JwtTokenService()
+        new JwtTokenService(),
+        getDefaultTokenBlacklistService()
       )
     );
 
@@ -42,6 +50,19 @@ export function createAuthRouter(controller?: AuthController): Router {
     '/staff/login',
     validateRequest({ body: loginSchema }),
     authController.staffLogin
+  );
+
+  router.post(
+    '/refresh',
+    validateRequest({ body: refreshTokenSchema }),
+    authController.refresh
+  );
+
+  router.post(
+    '/logout',
+    authenticate,
+    validateRequest({ body: logoutSchema }),
+    authController.logout
   );
 
   return router;

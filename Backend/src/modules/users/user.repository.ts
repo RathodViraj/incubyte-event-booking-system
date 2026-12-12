@@ -4,6 +4,7 @@ import { ERRORS } from '../../errors';
 import { CreateUserInput, UserEntity, UserRole } from './user.types';
 
 export interface IUserRepository {
+  findById(id: string): Promise<UserEntity | null>;
   findByEmail(email: string): Promise<UserEntity | null>;
   create(data: CreateUserInput): Promise<UserEntity>;
 }
@@ -22,6 +23,14 @@ function mapPrismaUser(record: User): UserEntity {
 
 export class PrismaUserRepository implements IUserRepository {
   constructor(private readonly prisma: PrismaClient = defaultPrisma) {}
+
+  async findById(id: string): Promise<UserEntity | null> {
+    const record = await this.prisma.user.findUnique({
+      where: { id },
+    });
+
+    return record ? mapPrismaUser(record) : null;
+  }
 
   async findByEmail(email: string): Promise<UserEntity | null> {
     const normalizedEmail = email.trim().toLowerCase();

@@ -2,6 +2,7 @@ import path from 'path';
 import dotenv from 'dotenv';
 import { createApp } from './app';
 import { validateEnv } from './config/env';
+import { closeDefaultRedisClient } from './config/redis';
 
 dotenv.config();
 if (!process.env.DATABASE_URL) {
@@ -19,7 +20,9 @@ function startServer(): void {
   const shutdown = (signal: string) => {
     console.log(`Received ${signal}, shutting down gracefully...`);
     server.close(() => {
-      process.exit(0);
+      void closeDefaultRedisClient().finally(() => {
+        process.exit(0);
+      });
     });
   };
 

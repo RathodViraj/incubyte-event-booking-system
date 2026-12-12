@@ -16,11 +16,18 @@ const envSchema = z
       .string('DATABASE_URL is required')
       .trim()
       .min(1, 'DATABASE_URL cannot be empty'),
+    REDIS_URL: z.string().trim().min(1).optional(),
     JWT_SECRET: z
       .string('JWT_SECRET is required')
       .trim()
       .min(16, 'JWT_SECRET must be at least 16 characters long'),
+    JWT_REFRESH_SECRET: z
+      .string()
+      .trim()
+      .min(16, 'JWT_REFRESH_SECRET must be at least 16 characters long')
+      .optional(),
     JWT_EXPIRES_IN: z.string().trim().min(1).default('1d'),
+    JWT_REFRESH_EXPIRES_IN: z.string().trim().min(1).default('7d'),
     IMAGE_STORAGE_PROVIDER: z
       .enum(['local', 'cloudinary', 'blob'])
       .default('local'),

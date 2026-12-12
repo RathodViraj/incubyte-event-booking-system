@@ -3,6 +3,7 @@ import {
   ApiClientError,
   apiRequest,
   resolveAssetUrl,
+  setTokenRefreshHandler,
   setUnauthorizedHandler,
 } from './client';
 import {
@@ -28,11 +29,13 @@ describe('apiRequest client', () => {
     vi.restoreAllMocks();
     clearAuthSession();
     setUnauthorizedHandler(null);
+    setTokenRefreshHandler(null);
   });
 
   afterEach(() => {
     clearAuthSession();
     setUnauthorizedHandler(null);
+    setTokenRefreshHandler(null);
   });
 
   it('attaches Bearer token from cookie when authenticated and unwraps data', async () => {
@@ -170,5 +173,59 @@ describe('apiRequest client', () => {
       /\/api\/uploads\/events\/evt-1\/a\.png$/
     );
     expect(resolveAssetUrl('')).toBe('');
+  });
+
+  it('automatically refreshes access token once on 401 and retries request cleanly', async () => {
+    const expiredToken = createValidToken();
+    const freshToken = `${createValidToken()}fresh`;
+    saveAuthSession({
+      token: expiredToken,
+      user: {
+        id: 'user-1',
+        name: 'Ada',
+        email: 'ada@example.com',
+        role: 'user',
+        createdAt: '2026-12-10T00:00:00.000Z',
+        updatedAt: '2026-12-10T00:00:00.000Z',
+      },
+    });
+
+    const refreshHandler = vi.fn().mockResolvedValue(freshToken);
+    setTokenRefreshHandler(refreshHandler);
+    const onUnauthorized = vi.fn();
+    setUnauthorizedHandler(onUnauthorized);
+
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValueOnce({
+        ok: false,
+        status: 401,
+        json: async () => ({
+          success: false,
+          error: {
+            code: 20003,
+            message: 'Authentication token has expired',
+            details: [],
+          },
+        }),
+      })
+      .mockResolvedValueOnce({
+        ok: true,
+        status: 200,
+        json: async () => ({
+          success: true,
+          data: { bookings: [] },
+        }),
+      });
+    vi.stubGlobal('fetch', fetchMock);
+
+    const result = await apiRequest<{ bookings: unknown[] }>('/bookings/me');
+    expect(result).toEqual({ bookings: [] });
+    expect(refreshHandler).toHaveBeenCalledTimes(1);
+    expect(onUnauthorized).not.toHaveBeenCalled();
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+    expect(
+      (fetchMock.mock.calls[1][1].headers as Headers).get('Authorization')
+    ).toBe(`Bearer ${freshToken}`);
   });
 });

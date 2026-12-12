@@ -64,6 +64,7 @@ describe('StaffService (unit)', () => {
       checkInIndividualTicketAtomic: jest.fn(),
     };
     mockUserRepository = {
+      findById: jest.fn(),
       findByEmail: jest.fn(),
       create: jest.fn(),
     };

@@ -3,7 +3,12 @@ import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { authApi } from '../../api/authApi';
 import { AuthProvider, useAuth } from './AuthContext';
-import { clearAuthSession, getAuthToken, saveAuthSession } from './authStorage';
+import {
+  clearAuthSession,
+  getAuthToken,
+  getRefreshToken,
+  saveAuthSession,
+} from './authStorage';
 import type { User } from '../../types/api';
 
 function createJwt(payload: Record<string, unknown>): string {
@@ -287,5 +292,102 @@ describe('AuthContext', () => {
       password: 'password123',
     });
     expect(getAuthToken()).toBe(staffToken);
+  });
+
+  it('stores 7d refreshToken on login, calls logout endpoint to blacklist tokens on logout, and restores session when access token expired', async () => {
+    const user = userEvent.setup();
+    const accessToken = createJwt({
+      sub: sampleUser.id,
+      email: sampleUser.email,
+      role: sampleUser.role,
+      exp: Math.floor(Date.now() / 1000) + 3600,
+    });
+    const refreshToken = createJwt({
+      sub: sampleUser.id,
+      email: sampleUser.email,
+      role: sampleUser.role,
+      exp: Math.floor(Date.now() / 1000) + 7 * 24 * 60 * 60,
+    });
+
+    vi.spyOn(authApi, 'login').mockResolvedValue({
+      user: sampleUser,
+      token: accessToken,
+      refreshToken,
+    });
+    const logoutSpy = vi
+      .spyOn(authApi, 'logout')
+      .mockResolvedValue({ message: 'Logged out successfully' });
+
+    const { unmount } = render(
+      <AuthProvider>
+        <AuthProbe />
+      </AuthProvider>
+    );
+
+    await user.click(screen.getByRole('button', { name: /do login/i }));
+
+    await waitFor(() => {
+      expect(screen.getByTestId('auth-status')).toHaveTextContent(
+        'authenticated'
+      );
+    });
+    expect(getRefreshToken()).toBe(refreshToken);
+
+    await user.click(screen.getByRole('button', { name: /do logout/i }));
+
+    await waitFor(() => {
+      expect(logoutSpy).toHaveBeenCalledWith({ refreshToken });
+    });
+    expect(getAuthToken()).toBeNull();
+    expect(getRefreshToken()).toBeNull();
+
+    unmount();
+
+    // If access token expired while refresh token cookie is still valid, mount silently refreshes
+    const expiredAccess = createJwt({
+      sub: sampleUser.id,
+      email: sampleUser.email,
+      role: sampleUser.role,
+      exp: Math.floor(Date.now() / 1000) - 60,
+    });
+    const rotatedAccess = createJwt({
+      sub: sampleUser.id,
+      email: sampleUser.email,
+      role: sampleUser.role,
+      exp: Math.floor(Date.now() / 1000) + 3600,
+    });
+    const rotatedRefresh = createJwt({
+      sub: sampleUser.id,
+      email: sampleUser.email,
+      role: sampleUser.role,
+      exp: Math.floor(Date.now() / 1000) + 7 * 24 * 60 * 60,
+    });
+    saveAuthSession({
+      token: expiredAccess,
+      refreshToken,
+      user: sampleUser,
+    });
+    const refreshSpy = vi.spyOn(authApi, 'refresh').mockResolvedValue({
+      user: sampleUser,
+      token: rotatedAccess,
+      refreshToken: rotatedRefresh,
+    });
+
+    render(
+      <AuthProvider>
+        <AuthProbe />
+      </AuthProvider>
+    );
+
+    await waitFor(() => {
+      expect(refreshSpy).toHaveBeenCalledWith({ refreshToken });
+    });
+    await waitFor(() => {
+      expect(screen.getByTestId('auth-status')).toHaveTextContent(
+        'authenticated'
+      );
+    });
+    expect(getAuthToken()).toBe(rotatedAccess);
+    expect(getRefreshToken()).toBe(rotatedRefresh);
   });
 });

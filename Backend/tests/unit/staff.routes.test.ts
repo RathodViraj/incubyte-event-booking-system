@@ -74,6 +74,7 @@ describe('Staff routes authorization & validation (unit)', () => {
       checkInIndividualTicketAtomic: jest.fn(),
     };
     mockUserRepository = {
+      findById: jest.fn(),
       findByEmail: jest.fn(),
       create: jest.fn(),
     };

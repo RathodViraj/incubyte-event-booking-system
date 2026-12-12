@@ -15,6 +15,7 @@ describe('AuthService.register (unit)', () => {
 
   beforeEach(() => {
     mockUserRepository = {
+      findById: jest.fn(),
       findByEmail: jest.fn(),
       create: jest.fn(),
     };
@@ -24,7 +25,9 @@ describe('AuthService.register (unit)', () => {
     };
     mockTokenService = {
       sign: jest.fn(),
+      signRefreshToken: jest.fn(),
       verify: jest.fn(),
+      verifyRefreshToken: jest.fn(),
     };
     authService = new AuthService(
       mockUserRepository,

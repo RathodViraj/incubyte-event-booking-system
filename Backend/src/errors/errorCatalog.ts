@@ -60,6 +60,16 @@ export const ERRORS = {
     401
   ),
   STAFF_ONLY_ROUTE: new RequestError('Event staff access required', 20011, 403),
+  TOKEN_REVOKED: new RequestError(
+    'Authentication token has been revoked',
+    20012,
+    401
+  ),
+  INVALID_REFRESH_TOKEN: new RequestError(
+    'Invalid or expired refresh token',
+    20013,
+    401
+  ),
 
   // User (3xxxx)
   USER_NOT_FOUND: new RequestError('User not found', 30001, 404),
