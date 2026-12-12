@@ -201,13 +201,13 @@ Lists upcoming events (`eventStart > now`), ordered chronologically by `eventSta
 
 Returns single event details with `description`, `ticketClasses`, `hypeCount`, `hasHyped`, `bookedTickets`, `totalCapacity`, and `bookingPercentage` (`(bookedTickets / totalCapacity) * 100`).
 
-### `POST /api/events/:id/hype` (Authenticated)
+### `POST /api/events/:id/hype` (Standard User Only)
 
-Records a hype reaction for an upcoming event once per user (`UNIQUE (event_id, user_id)` constraint in PostgreSQL). Past events are rejected with `400` (`40004` `EVENT_ALREADY_STARTED`); duplicate hypes are rejected with `409` (`40014` `EVENT_ALREADY_HYPED`).
+Records a hype reaction for an upcoming event once per standard user (`UNIQUE (event_id, user_id)` constraint in PostgreSQL). Admin accounts are rejected with `403` (`20006` `FORBIDDEN`), past events with `400` (`40004` `EVENT_ALREADY_STARTED`), and duplicate hypes with `409` (`40014` `EVENT_ALREADY_HYPED`).
 
-### `GET /api/events/hyped/me` & `GET /api/events/users/:userId/hyped` (Authenticated, Self Only)
+### `GET /api/events/hyped/me` & `GET /api/events/users/:userId/hyped` (Standard User Only, Self Only)
 
-Lists events hyped by the authenticated user. Accessing another user's `:userId` is rejected with `403` (`20006` `FORBIDDEN`).
+Lists events hyped by the authenticated standard user. Admin accounts or accessing another user's `:userId` are rejected with `403` (`20006` `FORBIDDEN`).
 
 ### `GET /api/events/search` (Authenticated)
 

@@ -178,6 +178,19 @@ describe('Module 14: Event Description, Hype System & Booking Popularity (integr
     const unauthRes = await request(app).post(`/api/events/${upcomingId}/hype`);
     expect(unauthRes.status).toBe(401);
 
+    // Admin accounts cannot hype events (403 FORBIDDEN)
+    const adminHypeRes = await request(app)
+      .post(`/api/events/${upcomingId}/hype`)
+      .set('Authorization', `Bearer ${adminToken}`);
+    expect(adminHypeRes.status).toBe(403);
+    expect(adminHypeRes.body.error.code).toBe(ERRORS.FORBIDDEN.errorCode);
+
+    const adminMyHypedRes = await request(app)
+      .get('/api/events/hyped/me')
+      .set('Authorization', `Bearer ${adminToken}`);
+    expect(adminMyHypedRes.status).toBe(403);
+    expect(adminMyHypedRes.body.error.code).toBe(ERRORS.FORBIDDEN.errorCode);
+
     const hypeA1 = await request(app)
       .post(`/api/events/${upcomingId}/hype`)
       .set('Authorization', `Bearer ${userAToken}`);

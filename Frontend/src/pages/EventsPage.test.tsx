@@ -448,6 +448,12 @@ describe('EventsPage', () => {
     expect(
       screen.queryByRole('button', { name: /reserve pass/i })
     ).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole('button', { name: /^hype\b/i })
+    ).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole('button', { name: /my hyped events/i })
+    ).not.toBeInTheDocument();
     expect(screen.getByText(/admin view only/i)).toBeInTheDocument();
   });
 
@@ -538,14 +544,21 @@ describe('EventsPage', () => {
     await screen.findByRole('heading', { name: /sonic architecture live/i });
 
     const activeHypeBtn = screen.getByRole('button', { name: /^hype · 4$/i });
+    expect(
+      activeHypeBtn.querySelector('[data-testid="hype-flame-icon"]')
+    ).toHaveAttribute('data-filled', 'false');
     await user.click(activeHypeBtn);
 
     await waitFor(() => {
       expect(hypeSpy).toHaveBeenCalledWith('evt-1');
     });
+    const hypedBtn = await screen.findByRole('button', {
+      name: /^hyped · 5$/i,
+    });
+    expect(hypedBtn).toBeDisabled();
     expect(
-      await screen.findByRole('button', { name: /^hyped · 5$/i })
-    ).toBeDisabled();
+      hypedBtn.querySelector('[data-testid="hype-flame-icon"]')
+    ).toHaveAttribute('data-filled', 'true');
 
     // Switch to My Hyped Events view
     await user.click(screen.getByRole('button', { name: /my hyped events/i }));

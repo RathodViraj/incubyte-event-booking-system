@@ -190,6 +190,10 @@ describe('EventTicketCard', () => {
     const hypeButton = screen.getByRole('button', { name: /hype/i });
     expect(hypeButton).toBeEnabled();
     expect(screen.getByText('12')).toBeInTheDocument();
+    expect(screen.getByTestId('hype-flame-icon')).toHaveAttribute(
+      'data-filled',
+      'false'
+    );
 
     await user.click(hypeButton);
     expect(onHype).toHaveBeenCalledWith(
@@ -211,6 +215,28 @@ describe('EventTicketCard', () => {
 
     const hypedButton = screen.getByRole('button', { name: /hyped/i });
     expect(hypedButton).toBeDisabled();
+    expect(screen.getByText('13')).toBeInTheDocument();
+    expect(screen.getByTestId('hype-flame-icon')).toHaveAttribute(
+      'data-filled',
+      'true'
+    );
+
+    // Admin users must not see an interactive Hype button
+    rerender(
+      <EventTicketCard
+        event={{
+          ...baseUpcomingEvent,
+          hypeCount: 13,
+          hasHyped: false,
+        }}
+        nowMs={Date.parse('2026-12-11T12:00:00.000Z')}
+        isAdmin
+        onHype={onHype}
+      />
+    );
+    expect(
+      screen.queryByRole('button', { name: /hype/i })
+    ).not.toBeInTheDocument();
     expect(screen.getByText('13')).toBeInTheDocument();
   });
 

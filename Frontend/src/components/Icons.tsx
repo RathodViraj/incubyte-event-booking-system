@@ -211,3 +211,38 @@ export function CalendarIcon(props: SVGProps<SVGSVGElement>) {
     </svg>
   );
 }
+
+interface FlameIconProps extends SVGProps<SVGSVGElement> {
+  filled?: boolean;
+}
+
+export function FlameIcon({
+  filled = false,
+  className = '',
+  ...props
+}: FlameIconProps) {
+  return (
+    <svg
+      viewBox="0 0 24 24"
+      fill={filled ? 'currentColor' : 'none'}
+      stroke="currentColor"
+      strokeWidth={filled ? 1.4 : 1.8}
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+      data-testid="hype-flame-icon"
+      data-filled={filled ? 'true' : 'false'}
+      className={className}
+      {...props}
+    >
+      <path d="M12 2.5c.6 3.2-1.2 5.3-2.9 7.1-1.4 1.5-2.6 3.1-2.6 5.2a5.5 5.5 0 0 0 11 0c0-2.7-1.4-5.1-3.3-7-.3 1.4-1 2.4-2.1 2.8.4-2.6.2-5.4-.1-8.1Z" />
+      {filled && (
+        <path
+          d="M12 18.2a2.6 2.6 0 0 1-2.6-2.6c0-1.3.9-2.4 1.9-3.5.3.9.9 1.5 1.7 1.7.7.8 1.6 1.7 1.6 2.8A2.6 2.6 0 0 1 12 18.2Z"
+          fill="#FFF3D6"
+          stroke="none"
+        />
+      )}
+    </svg>
+  );
+}

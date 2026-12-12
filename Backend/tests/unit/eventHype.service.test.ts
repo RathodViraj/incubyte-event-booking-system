@@ -144,6 +144,16 @@ describe('EventService hype, intervals & popularity math (unit)', () => {
     );
   });
 
+  it('prevents admin role from hyping an event with 403 FORBIDDEN', async () => {
+    await expect(
+      eventService.hypeEvent(eventId, userId, 'admin')
+    ).rejects.toMatchObject({
+      errorCode: ERRORS.FORBIDDEN.errorCode,
+      statusCode: 403,
+    });
+    expect(mockEventRepository.hypeEvent).not.toHaveBeenCalled();
+  });
+
   it('prevents a user from fetching another user hyped events', async () => {
     await expect(
       eventService.getUserHypedEvents(userId, otherUserId)

@@ -1,5 +1,5 @@
 import { Button } from '../../../components/Button';
-import { CalendarIcon, MapPinIcon } from '../../../components/Icons';
+import { CalendarIcon, FlameIcon, MapPinIcon } from '../../../components/Icons';
 import type { EventItem } from '../../../types/api';
 import { formatCurrency, formatEventDateTime } from '../../../utils/formatters';
 import {
@@ -32,7 +32,8 @@ export function EventTicketCard({
   const canBook = !hasStarted && !isSoldOut && !isAdmin;
   const hypeCount = event.hypeCount ?? 0;
   const hasHyped = Boolean(event.hasHyped);
-  const canHype = !hasStarted && !hasHyped && !isHyping && Boolean(onHype);
+  const canHype =
+    !isAdmin && !hasStarted && !hasHyped && !isHyping && Boolean(onHype);
 
   const bookingPercentage = resolveEventBookingPercentage(event);
   const urgency = getBookingUrgencyState(bookingPercentage);
@@ -181,25 +182,39 @@ export function EventTicketCard({
                 </div>
               </div>
 
-              {onHype ? (
+              {!isAdmin && onHype ? (
                 <button
                   type="button"
                   disabled={!canHype}
                   onClick={() => void onHype(event)}
-                  className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1 font-mono text-[11px] font-semibold transition-colors cursor-pointer disabled:cursor-not-allowed ${
+                  className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1 font-mono text-[11px] font-semibold transition-all cursor-pointer disabled:cursor-not-allowed ${
                     hasHyped
-                      ? 'border-[var(--accent)]/40 bg-[var(--accent-soft)] text-[var(--accent)]'
-                      : 'border-[var(--border-strong)] bg-[var(--surface-canvas)] text-[var(--ink-primary)] hover:border-[var(--accent)] hover:text-[var(--accent)] disabled:opacity-50'
+                      ? 'border-orange-500/45 bg-gradient-to-r from-orange-500/15 to-[var(--accent-soft)] text-orange-600 dark:text-orange-400'
+                      : 'border-[var(--border-strong)] bg-[var(--surface-canvas)] text-[var(--ink-primary)] hover:border-orange-500 hover:text-orange-600 dark:hover:text-orange-400 disabled:opacity-50'
                   }`}
                 >
+                  <FlameIcon
+                    filled={hasHyped}
+                    className={`h-3.5 w-3.5 transition-transform duration-200 ${
+                      hasHyped ? 'scale-110 text-orange-500' : ''
+                    }`}
+                  />
                   <span>{hasHyped ? 'Hyped' : 'Hype'}</span>
                   <span>·</span>
                   <span>{hypeCount}</span>
                 </button>
               ) : (
                 <span className="inline-flex items-center gap-1.5 rounded-full border border-[var(--border-hairline)] bg-[var(--surface-canvas)] px-2.5 py-1 font-mono text-[11px] font-semibold text-[var(--ink-muted)]">
+                  <FlameIcon
+                    filled={hypeCount > 0}
+                    className={`h-3.5 w-3.5 ${
+                      hypeCount > 0
+                        ? 'text-orange-500'
+                        : 'text-[var(--ink-subtle)]'
+                    }`}
+                  />
                   <span>Hype</span>
-                  <span aria-hidden="true">·</span>
+                  <span>·</span>
                   <span>{hypeCount}</span>
                 </span>
               )}

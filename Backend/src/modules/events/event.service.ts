@@ -178,7 +178,15 @@ export class EventService {
       : this.eventRepository.addSeats(id, seats);
   }
 
-  async hypeEvent(eventId: string, userId: string): Promise<HypeEventResult> {
+  async hypeEvent(
+    eventId: string,
+    userId: string,
+    requesterRole?: string
+  ): Promise<HypeEventResult> {
+    if (requesterRole && requesterRole !== 'user') {
+      throw ERRORS.FORBIDDEN;
+    }
+
     const event = await this.eventRepository.findById(eventId);
     if (!event) {
       throw ERRORS.EVENT_NOT_FOUND;

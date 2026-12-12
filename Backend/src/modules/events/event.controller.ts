@@ -150,7 +150,11 @@ export class EventController {
       }
 
       const { id } = res.locals.validatedParams as EventIdParam;
-      const result = await this.eventService.hypeEvent(id, req.user.id);
+      const result = await this.eventService.hypeEvent(
+        id,
+        req.user.id,
+        req.user.role
+      );
       res.status(201).json({
         success: true,
         data: result,

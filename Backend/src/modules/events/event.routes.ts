@@ -1,6 +1,6 @@
 import { Router } from 'express';
 import { authenticate } from '../../middleware/authenticate';
-import { requireAdmin } from '../../middleware/authorize';
+import { authorize, requireAdmin } from '../../middleware/authorize';
 import { validateRequest } from '../../middleware/validateRequest';
 import { IImageStorageProvider } from '../storage/imageStorage.types';
 import { createImageStorageProvider } from '../storage/storage.factory';
@@ -82,10 +82,11 @@ export function createEventRouter(
     eventController.searchEvents
   );
 
-  router.get('/hyped/me', eventController.getMyHypedEvents);
+  router.get('/hyped/me', authorize('user'), eventController.getMyHypedEvents);
 
   router.get(
     '/users/:userId/hyped',
+    authorize('user'),
     validateRequest({ params: userIdParamSchema }),
     eventController.getUserHypedEvents
   );
@@ -98,6 +99,7 @@ export function createEventRouter(
 
   router.post(
     '/:id/hype',
+    authorize('user'),
     validateRequest({ params: eventIdParamSchema }),
     eventController.hypeEvent
   );

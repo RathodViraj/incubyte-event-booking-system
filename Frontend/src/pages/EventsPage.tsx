@@ -510,17 +510,19 @@ export function EventsPage() {
           >
             All Upcoming
           </button>
-          <button
-            type="button"
-            onClick={() => void loadMyHypedEvents()}
-            className={`rounded-lg px-3 py-1.5 font-mono text-xs font-semibold uppercase tracking-wider transition-colors cursor-pointer ${
-              viewMode === 'hyped'
-                ? 'bg-[var(--accent)] text-white'
-                : 'text-[var(--ink-muted)] hover:text-[var(--ink-primary)]'
-            }`}
-          >
-            My Hyped Events
-          </button>
+          {!isAdmin && (
+            <button
+              type="button"
+              onClick={() => void loadMyHypedEvents()}
+              className={`rounded-lg px-3 py-1.5 font-mono text-xs font-semibold uppercase tracking-wider transition-colors cursor-pointer ${
+                viewMode === 'hyped'
+                  ? 'bg-[var(--accent)] text-white'
+                  : 'text-[var(--ink-muted)] hover:text-[var(--ink-primary)]'
+              }`}
+            >
+              My Hyped Events
+            </button>
+          )}
         </div>
 
         {viewMode === 'upcoming' && (
@@ -678,7 +680,7 @@ export function EventsPage() {
                 event={eventItem}
                 isAdmin={isAdmin}
                 isHyping={hypingEventId === eventItem.id}
-                onHype={handleHypeEvent}
+                onHype={isAdmin ? undefined : handleHypeEvent}
                 onSelectBook={(item) => {
                   if (!isAdmin) {
                     setBookingEvent(item);
@@ -752,7 +754,7 @@ export function EventsPage() {
                 event={eventItem}
                 isAdmin={isAdmin}
                 isHyping={hypingEventId === eventItem.id}
-                onHype={handleHypeEvent}
+                onHype={isAdmin ? undefined : handleHypeEvent}
                 onSelectBook={(item) => {
                   if (!isAdmin) {
                     setBookingEvent(item);
